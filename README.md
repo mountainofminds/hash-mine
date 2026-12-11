@@ -10,9 +10,9 @@ Everything ships as **one self-contained HTML file**. There is no build step, no
 
 ---
 
-## Why this exists
+## Purpose
 
-Most explanations of SHA-256 stop at a block diagram. Hash-Mine makes you *do* the algorithm:
+Most explanations of SHA-256 stop at a block diagram. Hash-Mine makes you *do* the algorithm so you can learn it by hand:
 
 - You see why padding works the way it does, because you place the `0x80` byte and the length field yourself.
 - You feel the difference between `ROTR` (bits wrap around) and `SHR` (zeros come in).
