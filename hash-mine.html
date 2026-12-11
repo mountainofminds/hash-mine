@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hash-Mine – SHA-256 von Hand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: verspielt, aber präzise – ein Lernspiel, das echtes SHA-256 rechnen lässt
+   IDEA: ein Bergwerk im Querschnitt; jede Rechenaufgabe ist ein Block, den man abbaut
+   PICTURE: prozedurale Pixelmine = Aufgabentafel; Schichten = Stufen des Algorithmus
+   COLOUR+TYPE: Erdbraun-Nacht, Grasgrün, Erzgold; Pixelify Sans, Inter, JetBrains Mono
+   LAYOUT: Mine + Tafel links, Aufgabenpult rechts; Rätsel als Vollbild-Werkbank */
+:root{color-scheme:dark;--bg:#191512;--panel:#231d18;--deep:#1b1612;--line:#3a3028;--ink:#f3ebdf;--mute:#c2b4a0;--grass:#7cc449;--grassd:#3f7a2a;--ore:#f2c14e;--gem:#5fd4c4;--red:#e2563f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,button,.px{font-family:'Pixelify Sans',Inter,sans-serif}
+h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0 0 6px;color:var(--ore);text-shadow:3px 3px 0 #5a3d12}
+h2{font-size:24px;line-height:1.15;margin:0 0 8px}
+sup{font-size:.72em;line-height:0;vertical-align:.5em;font-weight:700}
+.lede{margin:0;max-width:64ch;color:var(--mute);font-size:17px}
+.hero{padding-bottom:6px}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:15px}
+code{overflow-wrap:anywhere}
+.hudbar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding-top:8px;padding-bottom:0}
+.hudbar>div{display:flex;align-items:baseline;gap:8px;background:var(--panel);border:2px solid var(--line);padding:6px 12px}
+.hudbar .k{color:var(--mute);font-size:14px}
+.hudbar .v{font:700 20px 'Pixelify Sans',sans-serif}
+.hudbar .coins .v{color:var(--ore)}
+img.coin{width:22px;height:22px;image-rendering:pixelated;align-self:center}
+img.coin.s{width:18px;height:18px;vertical-align:-3px}
+.game{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:'s p';gap:20px 24px;align-items:start}
+.stagebox{grid-area:s}.game>.panel{grid-area:p;position:sticky;top:12px}
+.toast{position:fixed;z-index:50;left:50%;top:12px;transform:translateX(-50%);width:max-content;max-width:94%;background:rgba(18,14,11,.95);border:2px solid var(--ore);padding:8px 12px;font:600 15px/1.35 Inter,sans-serif;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}.toast.bad{border-color:var(--red)}
+[hidden]{display:none!important}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.vbar label{font-weight:600}
+.vbar select{font:16px Inter,sans-serif;background:#15110e;color:var(--ink);border:2px solid var(--line);min-height:44px;padding:0 8px}
+.zb{display:flex;gap:4px}.zb button{min-width:44px;padding:0;font-size:22px}
+.vbar #bNext{margin-left:auto}
+.isowrap{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:10px}
+.isobox{box-shadow:0 0 0 4px #3a2e24,0 0 0 8px #120e0b,0 18px 40px rgba(0,0,0,.5);background:#0b0907}
+#iso{display:block;width:100%;height:clamp(380px,66vh,720px);touch-action:none;cursor:grab}
+.gauge{position:relative;background:#120e0b;border:2px solid var(--line);touch-action:none;cursor:pointer}
+.gauge .c{position:absolute;background:#3a3028}
+.gauge .a{left:2px;width:calc(50% - 3px)}.gauge .b{right:2px;width:calc(50% - 3px)}.gauge .f{left:2px;right:2px}
+.gauge .dn{background:#4f8a32}.gauge .rd{background:var(--ore)}.gauge .wk{background:#c9b48a}.gauge .er{background:var(--red)}
+.gauge .sel{outline:2px solid #fff;z-index:2}
+.gv{position:absolute;left:-4px;right:-4px;border:2px solid #fff;background:rgba(255,255,255,.1);pointer-events:none;z-index:3}
+.qbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--panel);border:2px solid var(--line);padding:8px 12px;margin-top:16px;font-size:15px;min-height:62px}
+.qbar span{flex:1 1 200px}
+.caption{margin:12px 0 0;color:var(--mute);font-size:14px}
+.card,.panel{background:var(--panel);border:2px solid var(--line);padding:16px}
+.panel{display:grid;gap:12px}
+.sub{margin:0 0 12px;color:var(--mute);font-size:15px}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bsec{margin-top:14px}
+.bt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:15px}
+.bt span{color:var(--mute)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}
+.cell{position:relative;min-height:40px;padding:0;font:600 15px 'JetBrains Mono',monospace;background:#2b241e;color:#8a7b6a;box-shadow:none}
+.cell.rd{background:#5a4a1c;color:#ffe9a6;box-shadow:inset 0 0 0 2px var(--ore)}
+.cell.wk{background:#3a3226;color:var(--ink)}
+.cell.dn{background:#1f2c18;color:#9fdc78}
+.cell.er{background:#7a2618;color:#fff}
+.cell.sel{outline:3px solid #fff;outline-offset:1px;z-index:1}
+.cell .pg{position:absolute;left:0;bottom:0;height:5px;background:var(--grass)}
+.cell .wkr{position:absolute;right:3px;top:3px;width:8px;height:8px;background:var(--hc,#e0a030);box-shadow:0 0 0 1px #000}
+button{font:600 16px/1.1 'Pixelify Sans',sans-serif;min-height:44px;padding:0 14px;background:#4a3d33;color:var(--ink);border:0;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.13)}
+button:hover{filter:brightness(1.12)}
+button:active{box-shadow:inset 0 2px 0 rgba(0,0,0,.35)}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+button.go{background:var(--grassd);font-size:18px}
+button.buy{background:#6b5520}
+button.warn{background:#8a3a2a}
+:focus-visible{outline:3px solid var(--ore);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>button{flex:1 1 auto}
+.tp h2{margin:0}
+.tp .st{font-size:15px;color:var(--mute);margin:0}
+.tp .formula{font:600 15px 'JetBrains Mono',monospace;background:var(--deep);padding:8px 10px;overflow-wrap:anywhere}
+.vals{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);border-top:2px solid var(--line)}
+.vals dt,.vals dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line);font-size:15px}
+.vals dt{color:var(--mute);padding-right:12px}
+.vals dd{text-align:right;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.vals dd.na{color:#7d6f60}
+.worker{background:var(--deep);padding:10px 12px;font-size:15px}
+.worker b{font-family:'Pixelify Sans',sans-serif;font-size:17px}
+.hand{font-size:15px;background:#2e2516;border-left:4px solid var(--ore);padding:8px 10px}
+.result h2{color:var(--ore)}
+.hashbox{font:700 15px/1.6 'JetBrains Mono',monospace;background:var(--deep);padding:10px;word-spacing:4px;overflow-wrap:anywhere}
+.hashbox .z{color:var(--grass)}
+.rew{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto}
+.rew dt,.rew dd{margin:0;padding:4px 0;border-bottom:1px solid var(--line)}
+.rew dd{text-align:right;font-weight:700;white-space:nowrap}
+.ok{color:var(--grass)}.bad{color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;padding-top:0}
+.team{display:grid;gap:10px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:var(--deep);padding:10px 12px}
+.trow .tn{font-weight:600}
+.trow .tm{color:var(--mute);font-size:14px;grid-column:1}
+.trow button{grid-row:1/3;grid-column:2;white-space:nowrap}
+.meter{height:8px;background:#120e0b;grid-column:1}.meter i{display:block;height:100%;background:var(--grass)}
+input[type=text],input[type=number]{font:16px 'JetBrains Mono',monospace;background:#15110e;color:var(--ink);border:2px solid var(--line);padding:10px;width:100%;min-height:44px}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-weight:600}
+.hint{margin:0;font-size:14px;color:var(--mute)}
+.mining{background:#120f0d;border-block:2px solid var(--line)}
+.mtab{width:100%;border-collapse:collapse;margin-top:14px;font-size:16px}
+.mtab th,.mtab td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.mtab td.n,.mtab th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtab tr.you td{color:var(--ore);font-weight:700}
+.learn details{border-bottom:2px solid var(--line);padding:4px 0}
+.learn summary{cursor:pointer;font:600 19px/1.3 'Pixelify Sans',sans-serif;padding:10px 0;min-height:44px}
+.learn details p{max-width:72ch;margin:0 0 12px}
+.learn .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px}
+footer{padding:20px max(4vw,16px) 40px;color:var(--mute);font-size:14px}
+/* Werkbank */
+.modal{position:fixed;inset:0;z-index:30;background:rgba(12,9,7,.92);overflow-y:auto;display:none;padding:max(10px,2.5vw)}
+.modal.on{display:block}
+.mbox{max-width:800px;margin:0 auto;background:var(--panel);border:3px solid var(--line);padding:clamp(14px,3vw,24px)}
+.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mstep{color:var(--ore);font:600 15px 'Pixelify Sans',sans-serif}
+.mintro{margin:6px 0 12px;font-size:16px}
+.rule{background:#2e2516;border-left:4px solid var(--ore);padding:10px 12px;margin:0 0 10px;font-size:16px}
+.mnote{color:var(--mute);font-size:15px;min-height:1.5em;margin:8px 0 0}
+.mnote.good{color:var(--grass);font-weight:600}
+.rrow{margin:10px 0;padding:10px;background:var(--deep);border:2px solid transparent}
+.rrow.ok{border-color:var(--grass)}
+.rh{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:15px;margin-bottom:6px}
+.rh b{font-family:'JetBrains Mono',monospace}
+.br{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:1px}
+.br i{height:18px;background:#3d352d}
+.br i.o{background:#e3d8c6}
+.br i.m{box-shadow:inset 0 5px 0 var(--ore)}
+.br i.z{background:#33264a}
+.br i.w{outline:2px solid var(--ore);outline-offset:-2px}
+.br i.f{opacity:.4}
+.br i.q{background:#5a4a1c}
+.br i:nth-child(8n):not(:last-child){margin-right:4px}
+.rbtn{display:flex;gap:6px;margin-top:8px}.rbtn button{flex:1}
+.zoom{display:grid;gap:4px;align-items:center;margin:12px 0}
+.zl{font:600 15px 'JetBrains Mono',monospace;color:var(--mute);padding-right:6px;white-space:nowrap}
+.zd{font:700 20px 'JetBrains Mono',monospace;text-align:center;background:var(--deep);padding:6px 0}
+.zd.c{color:var(--gem);font-size:17px;min-height:38px}
+.tg{font:700 20px 'JetBrains Mono',monospace;padding:0;min-height:46px}
+.tg.badc{background:#8a2a1c}
+.pick button{font-size:24px;min-height:52px}
+.pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:10px}
+.pgrid button{min-height:48px;padding:2px;display:grid;place-items:center;align-content:center;gap:0;background:#2b241e;font:700 15px 'JetBrains Mono',monospace;box-shadow:none}
+.pgrid button small{font:600 13px Inter,sans-serif;color:var(--mute);overflow:hidden;max-width:100%}
+.pgrid .m{background:#34452a}.pgrid .one{background:#6b5a2a}.pgrid .len{background:#24384a}.pgrid .zero{background:#211b16;color:#7d6f60}
+.pgrid .wsel{outline:3px solid var(--gem);outline-offset:-3px}
+.regs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.regs button{min-height:58px;display:grid;place-items:center;gap:2px;font:700 15px 'JetBrains Mono',monospace;padding:4px;background:#2b241e}
+.regs button b{font:700 18px 'Pixelify Sans',sans-serif;color:var(--ore)}
+.regs .sel{outline:3px solid var(--ore)}
+.regs .fill{background:#1f2c18}
+.regs .used{opacity:.55}
+.mfoot{position:sticky;bottom:0;margin-top:16px;padding:12px 14px;background:#2b241e;border:2px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 -10px 20px rgba(0,0,0,.35)}
+.mfoot p{margin:0;flex:1 1 220px;font-size:15px;color:var(--mute)}
+.mfoot p:empty{display:none}
+.mfoot p.good{color:var(--grass);font-weight:600}
+.mfoot button{flex:1 0 auto;max-width:100%}
+.rule ol{margin:6px 0 0;padding-left:1.3em}.rule li{margin:3px 0}
+.legend{margin:0 0 8px;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.tapdemo{display:inline-block;width:26px;height:18px;background:#4a3d33;outline:2px dashed var(--ore);outline-offset:-4px}
+.mbox .act{outline:2px dashed var(--ore);outline-offset:-5px;cursor:pointer}
+.mbox .act:hover{filter:brightness(1.3)}
+.mbox .solved .act{outline:none;cursor:default;pointer-events:none}
+.mbox .solved .rbtn button{opacity:.4}
+.zd.act0{outline:3px solid var(--ore);outline-offset:-3px}
+.zcap{margin:12px 0 0;font-size:14px;color:var(--mute)}
+.pgrid button:disabled{opacity:1;cursor:default}
+.regs button:disabled{opacity:1;cursor:default}
+.regs button.used{opacity:.55}
+.offer{background:var(--deep);border-left:4px solid var(--ore);padding:10px 12px;margin-top:10px}
+.offer p{margin:4px 0 8px;font-size:15px}
+#team h3{font:600 19px 'Pixelify Sans',sans-serif;margin:16px 0 4px}
+.wkline{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 0}
+button.mini{min-height:36px;font-size:14px;padding:0 10px;background:#4a3d33}
+.trow .tm{grid-column:1/-1}
+.chips{margin:6px 0 4px}
+.flow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:26px 2px 6px;scrollbar-width:thin}
+.fgrp{display:flex;gap:4px;flex:none}
+.fgrp.par{padding:3px;border:2px dashed #5a4a3a}
+.farr{color:var(--ore);font:700 22px/1 Inter,sans-serif;flex:none}
+.flowcap{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.chip{position:relative;white-space:nowrap;min-height:34px;font:600 13px Inter,sans-serif;padding:0 9px;background:#2b241e;color:var(--mute)}
+.chip.cur::before{content:'';position:absolute;left:50%;top:-25px;width:20px;height:20px;margin-left:-10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cg fill='%23b9c0cc'%3E%3Crect x='3' y='1' width='2' height='1'/%3E%3Crect x='5' y='2' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='7' y='4' width='1' height='1'/%3E%3Crect x='8' y='5' width='1' height='2'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3C/g%3E%3Cg fill='%23a0703a'%3E%3Crect x='1' y='8' width='1' height='1'/%3E%3Crect x='2' y='7' width='1' height='1'/%3E%3Crect x='3' y='6' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E") no-repeat center/contain;transform-origin:30% 80%;animation:pick .6s ease-in-out infinite alternate}
+@keyframes pick{from{transform:translateY(0) rotate(-22deg)}to{transform:translateY(-3px) rotate(16deg)}}
+.explain{margin-top:18px;padding-top:12px;border-top:2px solid var(--line)}
+.explain .rule{margin-top:8px}
+.alert{background:#4a1d14;border-left:4px solid var(--red);padding:8px 12px;margin:0 0 10px;font-size:15px}
+@media(prefers-reduced-motion:reduce){.chip.cur::before{animation:none}}
+.chip.dn{background:#1f2c18;color:#9fdc78}.chip.wk{background:#4a3f2a;color:#ffe9a6}.chip.er{background:#7a2618;color:#fff}.chip.rd{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ore)}
+.chip.cur{outline:2px solid #fff;outline-offset:1px;color:#fff}
+.req{margin:6px 0 0;padding-left:1.2em;columns:2 260px}.req li{margin:3px 0;color:var(--mute)}.req li.ok{color:var(--grass)}
+.diffs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}.diffs button{min-height:96px;display:grid;gap:4px;place-content:center;text-align:center;padding:10px;font-size:20px}.diffs button span{font:600 14px Inter,sans-serif;color:var(--mute)}
+#startDlg{z-index:45}
+.isobox{position:relative}.ovl{position:absolute;left:6px;right:6px;bottom:6px;display:none;gap:4px;pointer-events:none;z-index:2}
+.ovl button{flex:1 1 0;min-width:0;pointer-events:auto;min-height:44px;display:grid;place-content:center;gap:1px;font:600 13px/1.1 'Pixelify Sans',sans-serif;padding:2px 4px;white-space:nowrap;background:rgba(58,48,40,.94);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.5)}
+.ovl button:disabled{opacity:.38}
+.ovl small{font:600 11px Inter,sans-serif;color:var(--mute)}
+.ovl .ovsel{margin-right:auto;background:rgba(18,14,11,.88);border:1px solid #5a4a3a;padding:3px 8px;font:600 13px Inter,sans-serif;max-width:100%}
+@media(max-width:900px){.ovl{display:flex}}
+.dev{position:fixed;right:8px;top:8px;z-index:40;display:flex;gap:6px;flex-wrap:wrap}
+.dev button{min-height:36px;font-size:13px;background:#3a2a5a}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr);grid-template-areas:'s' 'p'}.game>.panel{position:static}.two,.learn .cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#iso{height:clamp(340px,58vh,600px)}.isowrap{grid-template-columns:minmax(0,1fr) 24px;gap:6px}.vbar #bNext{margin-left:0;flex:1 1 100%}.rule{font-size:15px}.mfoot{padding:8px}.plate{font-size:13px;left:3px}.zd{font-size:18px}.br i{height:14px}.hudbar .v{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>Hash-Mine</h1>
+  <p class="lede">Baue einen echten SHA-256-Hash von Hand – Schicht für Schicht. Jeder fertige Hash bringt einen Schatz, mit dem du Arbeiter anheuerst, bis deine Mine von selbst hasht und ins Mining-Rennen einsteigt.</p>
+</div></header>
+
+<div class="band hudbar wrap" id="hud"></div>
+
+<main class="band game wrap">
+  <section class="stagebox">
+    <div class="vbar">
+      <label for="viewSel">Ansicht</label>
+      <select id="viewSel"><option value="iso">Isometrische Mine</option><option value="board">Aufgabentafel</option></select>
+      <div class="zb" id="zb"><button id="zOut" aria-label="Herauszoomen">−</button><button id="zIn" aria-label="Hineinzoomen">+</button></div>
+      <button id="bNext">Nächste bereite Aufgabe</button>
+    </div>
+    <div class="isowrap" id="isoView">
+      <div class="isobox"><div class="ovl" id="ovl"></div><canvas id="iso" aria-label="Isometrische Mine: Eingang, Ebenen mit Räumen, Schatzkammer"></canvas></div>
+      <div class="gauge" id="gauge" aria-label="Tiefenanzeige: links Räume, rechts Ebenen"></div>
+    </div>
+    <div class="card" id="boardView" hidden><div id="board"></div></div>
+    <div class="qbar" id="qbar"></div>
+    <p class="caption">Förderturm = Polsterung · Räume = Wörter des Nachrichtenplans (W0–W15 liefert die Polsterung) · Ebenen = Runden 0–63 · Schatzkammer = Abschluss. Raum W<sub>r</sub> liegt an Ebene r, weil Runde r genau dieses Wort braucht. Ziehen zum Bewegen, antippen zum Auswählen, nochmal antippen zum Starten. Rechts die Tiefenanzeige: links Räume, rechts Ebenen. Fähnchen zeigen Koordinatoren: orange = Vorarbeiter, blau = Ebenenmeister, gold = Minen-CEO; blinkende Punkte = wartet noch auf Vorgänger.</p>
+  </section>
+  <aside class="panel tp" id="panel"></aside>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<section class="band two wrap">
+  <div class="card">
+    <h2>Deine Firma</h2>
+    <div id="team"></div>
+  </div>
+  <div class="card">
+    <h2>Nachricht</h2>
+    <div class="field"><label for="inData">Blockdaten</label><input type="text" id="inData" autocomplete="off" spellcheck="false"><p class="hint" id="dataHint"></p></div>
+    <p class="hint" id="diffInfo" style="margin-bottom:10px"></p><div class="row"><button id="bSound" aria-pressed="false">Ton</button><button id="bReset" class="warn">Spielstand löschen</button></div>
+    <p class="hint" id="resetMsg"></p>
+  </div>
+</section>
+
+<section class="band mining" id="mining"><div class="wrap">
+  <h2>Mining-Wettbewerb</h2>
+  <p class="sub">Sobald deine eigene Mine vollautomatisch hasht, tritt sie gegen zwei andere Minen an – in deinem Browser mit echtem SHA-256. Wer zuerst einen Hash mit k führenden Null-Bits findet, gewinnt den Block und <b>150 Hashcoins</b>. Die Schwierigkeit passt sich deiner Geschwindigkeit an, wie bei Bitcoin.</p>
+  <div class="row" style="max-width:420px"><button class="go" id="mGo">Wettbewerb starten</button></div>
+  <div id="mStat"></div>
+</div></section>
+
+<section class="band learn"><div class="wrap">
+  <h2>Was hier eigentlich passiert</h2>
+  <div class="cols">
+    <div>
+      <details open><summary>Der Weg eines Hashs</summary>
+        <p>SHA-256 füllt die Nachricht auf 512 Bit auf (Polsterung), streckt die 16 Eingabewörter auf 64 Wörter (Nachrichtenplan) und mischt sie in 64 Runden in acht Register a–h. Am Ende werden die Register zu ihren Startwerten addiert – das sind die 256 Bit des Hashs. Jeder Block der Mine ist einer dieser Schritte.</p></details>
+      <details><summary>Warum mehr Arbeiter nicht alles beschleunigen</summary>
+        <p>Ein Wort W<sub>i</sub> braucht W<sub>i−2</sub>, W<sub>i−7</sub>, W<sub>i−15</sub> und W<sub>i−16</sub>. Darum sind im Nachrichtenplan höchstens zwei Wörter gleichzeitig rechenbar. Die Runden sind strikt nacheinander: Runde 12 braucht das Ergebnis von Runde 11. Mehr Arbeiter verkürzen also nicht die Kette selbst – nur das Warten auf dich. Das ist das Gesetz von Amdahl: Der nicht teilbare Anteil begrenzt jede Beschleunigung.</p></details>
+      <details><summary>Drehen, Schieben, XOR</summary>
+        <p>ROTR n dreht ein 32-Bit-Wort um n Stellen nach rechts; was rechts hinausfällt, kommt links wieder herein. SHR n schiebt dagegen, und von links kommen Nullen. σ und Σ verknüpfen drei solcher Kopien per XOR – so beeinflusst jedes Eingabebit viele Ausgabebits.</p></details>
+    </div>
+    <div>
+      <details><summary>Ch, Maj und die Addition</summary>
+        <p>Ch („choose“) lässt e bitweise zwischen f und g wählen, Maj nimmt die Mehrheit von a, b, c. Addiert wird modulo 2<sup>32</sup>: Ein Übertrag aus dem obersten Bit fällt einfach weg. Gerade diese Mischung aus Addition und bitweisen Operationen macht SHA-256 schwer umkehrbar.</p></details>
+      <details><summary>Vom Hash zum Mining</summary>
+        <p>Der Hash sieht zufällig aus: Mit Wahrscheinlichkeit 2<sup>−k</sup> beginnt er mit k Null-Bits. Darum gibt es pro Null-Bit Bonus-Hashcoins. Bitcoin-Miner hängen eine Zahl (Nonce) an und probieren so lange, bis ein Hash genug Nullen hat – im Mittel 2<sup>k</sup> Versuche. Ein echter Bitcoin-Block braucht heute etwa 2<sup>79</sup> Versuche; das ganze Netz schafft rund 10<sup>21</sup> Hashes pro Sekunde (Stand Herbst 2026).</p></details>
+      <details><summary>Deine Mine als Unternehmen</summary>
+        <p>Spezialisten übernehmen je eine Komponente (Padding, ROTR, SHR, XOR, Ch, Maj, Addition, Register). Ein Vorarbeiter bündelt sie zu einem ganzen Raum, ein Ebenenmeister zu einer Ebene, der Minen-CEO zum ganzen Hash. So arbeiten auch SHA-256-Chips: viele einfache Rechenwerke, im Takt verbunden. Innerhalb einer Ebene laufen Σ1, Ch, Σ0 und Maj gleichzeitig – erst die Addition führt sie zusammen. Mehr Spezialisten helfen also, doch die 64 Ebenen bleiben eine Kette.</p></details>
+      <details><summary>Ein Fehler, und alles ist anders</summary>
+        <p>Rechnet ein Arbeiter ein einziges Bit falsch, ist der fertige Hash komplett anders – der Lawineneffekt. Darum kann niemand einen gültigen Hash „fast richtig“ fälschen, und darum muss jeder Fehler gefunden werden, bevor die Mine weitergräbt.</p></details>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">Echtes SHA-256 (FIPS 180-4): Jeder Hash wird am Ende mit der eingebauten SHA-256-Funktion des Browsers verglichen. Grafik, Namen und Klänge sind prozedural erzeugt; der Spielstand bleibt in diesem Browser gespeichert.</div></footer>
+
+<div class="modal" id="startDlg" role="dialog" aria-modal="true" aria-labelledby="sTitle"><div class="mbox"><h2 id="sTitle">Wie willst du anfangen?</h2><p class="mintro">Der Schwierigkeitsgrad bestimmt vorerst dein Startguthaben. Später kommen weitere Unterschiede dazu.</p><div class="diffs">
+<button data-diff="cheater"><b>Cheater</b><span>Start mit 4000 Hashcoins</span></button><button data-diff="happy"><b>Happy Miner</b><span>Start mit 1000 Hashcoins</span></button><button data-diff="zwerg"><b>Minenzwerg</b><span>Start mit 150 Hashcoins</span></button><button data-diff="stein"><b>Steinzeit-Opfer</b><span>Start mit 0 Hashcoins – alles selbst verdienen</span></button></div></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mbox">
+    <div class="mhead"><div><div class="mstep" id="mStep"></div><h2 id="mTitle"></h2></div><button id="mClose">Schließen</button></div>
+    <div class="chips" id="mChips"></div><p class="mintro" id="mIntro"></p>
+    <div id="mBody"></div>
+    <div class="mfoot"><p id="mFootMsg"></p><button class="buy" id="mHire" hidden></button><button class="go" id="mNext" hidden>Weiter</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NF=new Intl.NumberFormat('de-AT');
+const NF1=new Intl.NumberFormat('de-AT',{maximumFractionDigits:1});
+const te=new TextEncoder();
+const DEV=location.hash==='#dev';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+/*ENGINE*/
+const Ku=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const H0u=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0;
+const ss0=x=>(rotr(x,7)^rotr(x,18)^(x>>>3))>>>0;
+const ss1=x=>(rotr(x,17)^rotr(x,19)^(x>>>10))>>>0;
+const SS0=x=>(rotr(x,2)^rotr(x,13)^rotr(x,22))>>>0;
+const SS1=x=>(rotr(x,6)^rotr(x,11)^rotr(x,25))>>>0;
+const chf=(e,f,g)=>((e&f)^(~e&g))>>>0;
+const majf=(a,b,c)=>((a&b)^(a&c)^(b&c))>>>0;
+const add=(...v)=>v.reduce((s,x)=>(s+x)>>>0,0);
+function trace(bytes){
+  const L=bytes.length,m=new Uint8Array(64);m.set(bytes);m[L]=0x80;const bl=L*8;m[62]=bl>>>8;m[63]=bl&255;
+  const W=[],s0=[],s1=[];
+  for(let i=0;i<16;i++)W[i]=((m[4*i]<<24)|(m[4*i+1]<<16)|(m[4*i+2]<<8)|m[4*i+3])>>>0;
+  for(let i=16;i<64;i++){s0[i]=ss0(W[i-15]);s1[i]=ss1(W[i-2]);W[i]=add(s1[i],W[i-7],s0[i],W[i-16]);}
+  const st=[H0u.slice()],S1=[],CH=[],S0=[],MJ=[],T1=[],T2=[];
+  for(let r=0;r<64;r++){const [a,b,c,d,e,f,g,h]=st[r];
+    S1[r]=SS1(e);CH[r]=chf(e,f,g);S0[r]=SS0(a);MJ[r]=majf(a,b,c);
+    T1[r]=add(h,S1[r],CH[r],Ku[r],W[r]);T2[r]=add(S0[r],MJ[r]);
+    st[r+1]=[add(T1[r],T2[r]),a,b,c,add(d,T1[r]),e,f,g];}
+  const H=H0u.map((x,j)=>add(x,st[64][j]));
+  return {m,L,W,s0,s1,st,S1,CH,S0,MJ,T1,T2,H,hex:H.map(h=>h.toString(16).padStart(8,'0')).join('')};
+}
+// schneller Mining-Kern (Midstate wie bei echten Minern)
+const K32=new Int32Array(Ku),H32=new Int32Array(H0u);
+const E={msg:new Uint8Array(64),W:new Int32Array(64),out:new Int32Array(8),mid:new Int32Array(8),pre:0,nlen:0,nonce:0,fw:0};
+function setPuzzle(bytes,start){
+  const m=E.msg,W=E.W;m.fill(0);m.set(bytes);m[bytes.length]=58;E.pre=bytes.length+1;E.fw=E.pre>>2;
+  for(let i=0;i<E.fw;i++){const j=i<<2;W[i]=(m[j]<<24)|(m[j+1]<<16)|(m[j+2]<<8)|m[j+3];}
+  let a=H32[0],b=H32[1],c=H32[2],d=H32[3],e=H32[4],f=H32[5],g=H32[6],h=H32[7];
+  for(let i=0;i<E.fw;i++){
+    const t1=(h+(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))+((e&f)^(~e&g))+K32[i]+W[i])|0;
+    const t2=((((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))+((a&b)^(a&c)^(b&c)))|0;
+    h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
+  const M=E.mid;M[0]=a;M[1]=b;M[2]=c;M[3]=d;M[4]=e;M[5]=f;M[6]=g;M[7]=h;
+  writeNonce(start);
+}
+function writeNonce(n){
+  const m=E.msg;E.nonce=n;const s=String(n);E.nlen=s.length;let p=E.pre;
+  for(let i=0;i<s.length;i++)m[p++]=s.charCodeAt(i);
+  m[p]=128;for(let j=p+1;j<64;j++)m[j]=0;const bits=(E.pre+E.nlen)*8;m[62]=bits>>>8;m[63]=bits&255;
+}
+function inc(){E.nonce++;const m=E.msg;let i=E.pre+E.nlen-1;while(i>=E.pre){if(m[i]===57){m[i]=48;i--;}else{m[i]++;return;}}writeNonce(E.nonce);}
+function fhash(){
+  const m=E.msg,W=E.W,M=E.mid,o=E.out,fw=E.fw;
+  for(let i=fw;i<16;i++){const j=i<<2;W[i]=(m[j]<<24)|(m[j+1]<<16)|(m[j+2]<<8)|m[j+3];}
+  for(let i=16;i<64;i++){const x=W[i-15],y=W[i-2];
+    W[i]=(W[i-16]+(((x>>>7)|(x<<25))^((x>>>18)|(x<<14))^(x>>>3))+W[i-7]+(((y>>>17)|(y<<15))^((y>>>19)|(y<<13))^(y>>>10)))|0;}
+  let a=M[0],b=M[1],c=M[2],d=M[3],e=M[4],f=M[5],g=M[6],h=M[7];
+  for(let i=fw;i<64;i++){
+    const t1=(h+(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))+((e&f)^(~e&g))+K32[i]+W[i])|0;
+    const t2=((((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))+((a&b)^(a&c)^(b&c)))|0;
+    h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
+  o[0]=(a+H32[0])|0;o[1]=(b+H32[1])|0;o[2]=(c+H32[2])|0;o[3]=(d+H32[3])|0;o[4]=(e+H32[4])|0;o[5]=(f+H32[5])|0;o[6]=(g+H32[6])|0;o[7]=(h+H32[7])|0;
+}
+function lz256(o){let z=0;for(let i=0;i<8;i++){if(o[i]===0)z+=32;else return z+Math.clz32(o[i]);}return z;}
+/*END ENGINE*/
+
+const hex8=v=>(v>>>0).toString(16).padStart(8,'0');
+const hx=v=>{const h=hex8(v);return h.slice(0,4)+' '+h.slice(4);};
+const hex2=b=>b.toString(16).padStart(2,'0');
+const lzHex=h=>{let z=0;for(const c of h){const v=parseInt(c,16);if(v===0){z+=4;continue;}z+=Math.clz32(v)-28;break;}return z;};
+
+// ---------- Aufgaben ----------
+const TASKS=['P'];for(let i=16;i<64;i++)TASKS.push('S'+i);for(let r=0;r<64;r++)TASKS.push('R'+r);TASKS.push('F');
+const idx=id=>+id.slice(1);
+const wId=j=>j<16?'P':'S'+j;
+function deps(id){const s=id[0],i=idx(id);
+  if(s==='P')return[];if(s==='S')return[...new Set([wId(i-2),wId(i-7),wId(i-15),wId(i-16)])];
+  if(s==='R')return i===0?['P']:[...new Set([wId(i),'R'+(i-1)])];return['R63'];}
+const tName=id=>id==='P'?'Mineneingang · Polsterung':id==='F'?'Schatzkammer · Abschluss':id[0]==='S'?'Raum W'+idx(id):'Ebene '+idx(id)+' · Runde '+idx(id);
+const SPEC={pad:{n:'Polsterer',c:'Padding'},rotr:{n:'Dreher',c:'ROTR'},shr:{n:'Schieber',c:'SHR'},xor:{n:'XOR-Rechner',c:'XOR'},ch:{n:'Wähler',c:'Ch (Auswahl)'},maj:{n:'Mehrheitsrichter',c:'Maj'},add:{n:'Addierer',c:'Addition'},reg:{n:'Registerträger',c:'Register weiterreichen'}};
+const LIFT={id:'lift',t:'lift',name:'Schatzheber',xp:0,lv:2,hue:45};
+
+// ---------- Spielstand ----------
+const DIFFS={cheater:{n:'Cheater',g:4000},happy:{n:'Happy Miner',g:1000},zwerg:{n:'Minenzwerg',g:150},stein:{n:'Steinzeit-Opfer',g:0}};
+const DEF={diff:null,view:'iso',coins:0,data:'Alice zahlt Bob 5 Erz',sound:false,seed:(Math.random()*1e9)|0,won:0,lost:0,owned:false,mine:'foreign',hF:0,hO:0,spec:[],fore:0,lvl:0,lift:false,ceo:false,ceoOn:true,jobs:{},sid:0};
+let ST=Object.assign({},DEF),J=null,TR=null,RUN={},BUSY={},CREW={},sel='P',dirty=true,swingKick=-1e9,PZ=null;
+try{const s=JSON.parse(localStorage.getItem('hashmine3')||'null');if(s){ST=Object.assign({},DEF,s);if(!ST.diff)ST.diff='stein';}}catch(e){}
+let saveT=0;function save(){const now=Date.now();if(now-saveT<500){clearTimeout(save.t);save.t=setTimeout(save,550);return;}saveT=now;try{localStorage.setItem('hashmine3',JSON.stringify(ST));}catch(e){}}
+
+function newJob(mine){
+  const n=(mine==='own'?ST.hO:ST.hF)+1,msg=mine==='own'?`${ST.data}:${n}`:`Grube Glückauf:${n}`;
+  const j={mine,msg,nonce:n,st:{},prog:{},done:false,reward:null,fixes:0,mistakes:0,assign:[],mode:mine==='own'?'own':null};
+  for(const id of TASKS)j.st[id]='todo';ST.jobs[mine]=j;if(ST.mine===mine)activate();save();
+}
+function activate(){
+  J=ST.jobs[ST.mine];if(!J){newJob(ST.mine);return;}
+  TR=trace(te.encode(J.msg));RUN={};BUSY={};CREW={};for(const id in J.st)if(J.st[id]!=='done')J.st[id]='todo';
+  sel=J.done?null:'P';liftT=-1;closeModal();dirty=true;if(PAL)focusOn('P');
+}
+const depsDone=id=>deps(id).every(d=>J.st[d]==='done');
+const ready=id=>J.st[id]==='todo'&&depsDone(id);
+const specById=id=>id==='lift'?LIFT:ST.spec.find(p=>p.id===id);
+const hasSpec=t=>t==='lift'?ST.lift:ST.spec.some(p=>p.t===t);
+const freeSpec=t=>t==='lift'?(ST.lift&&!BUSY.lift?LIFT:null):ST.spec.filter(p=>p.t===t&&!BUSY[p.id]).sort((a,b)=>b.lv-a.lv||b.xp-a.xp)[0]||null;
+let DEVSPD=1;const SPD=[500,375,281,211,158,118,30],MAXLV=SPD.length-1;const ivl=sp=>SPD[Math.min(sp.lv||0,MAXLV)]/DEVSPD;
+const eRate=sp=>sp.t==='lift'||sp.t==='pad'||sp.t==='reg'?0:.07/(1+.1*sp.xp);
+const fullAuto=()=>ST.ceo&&ST.lift&&Object.keys(SPEC).every(t=>ST.spec.some(p=>p.t===t));
+
+// ---------- Werkbank: Schritt-Modelle ----------
+const RULES={xor:'XOR: Eine 1, wenn in der Spalte eine <b>ungerade</b> Anzahl Einsen steht (1 oder 3), sonst 0.',ch:'Ch („choose“): Ist <b>e = 1</b>, nimm das Bit von <b>f</b>. Ist <b>e = 0</b>, nimm das Bit von <b>g</b>.',maj:'Maj („Mehrheit“): Nimm das Bit, das in a, b und c <b>mindestens zweimal</b> vorkommt.'};
+const bitAt=(v,i)=>(v>>>(31-i))&1;
+function cells(v,o={}){let s='';for(let i=0;i<32;i++){let c=bitAt(v,i)?'o':'';if(i===o.m)c+=' m';if(o.z&&i<o.z)c+=' z';if(o.w!==undefined&&(i>>3)===o.w)c+=' w';s+=`<i class="${c}"></i>`;}return `<div class="br">${s}</div>`;}
+const rnd4=()=>(Math.random()*4)|0;
+const LEGEND='<p class="legend"><span class="tapdemo"></span> Gestrichelt umrandet = antippbar</p>';
+const task=lines=>`<div class="rule"><b>Deine Aufgabe</b><ol>${lines.map(l=>`<li>${l}</li>`).join('')}</ol></div>`;
+const half=c=>c<4?'Spalten 1–4 (links)':'Spalten 5–8 (rechts)';
+
+const K={
+ rot:{n:s=>s.ops.length,init:s=>({off:s.ops.map(()=>0)}),
+  tick(s,k,bad){const [t,n]=s.ops[k];s.st.off[k]=bad?(t==='SHR'?Math.min(31,n+1):(n+1)%32):n;},
+  ok:s=>s.ops.every((o,j)=>s.st.off[j]===o[1]),
+  render(s,el,c){
+    const shr=s.ops[0][0]==='SHR',x=s.x,off=s.st.off,lab=s.lab,val=j=>s.ops[j][0]==='SHR'?x>>>off[j]:rotr(x,off[j]);
+    const lines=shr?[`Die Zeile unten ist eine Kopie von <b>${lab}</b>. Sie soll um <b>${s.ops[0][1]}</b> Stellen nach rechts <b>geschoben</b> werden (SHR).`,'Tippe auf <b>1 ▶</b>, <b>4 ▶</b> oder <b>◀ 1</b>, bis „verschoben um“ diese Zahl zeigt. Die Zeile wird dann grün.']
+      :[`Jede Zeile unten ist eine Kopie von <b>${lab}</b>. Sie soll um die Zahl in ihrer Überschrift nach rechts <b>gedreht</b> werden (ROTR).`,'Tippe unter jeder Zeile auf <b>1 ▶</b>, <b>4 ▶</b> oder <b>◀ 1</b>, bis „verschoben um“ genau diese Zahl zeigt.','Eine fertige Zeile wird grün. Sind alle grün, ist der Schritt gelöst.'];
+    if(s.err)lines.unshift(`<b class="bad">${esc(s.errBy)} hat eine Zeile falsch eingestellt.</b> Finde sie (sie ist nicht grün) und stelle sie richtig.`);
+    el.innerHTML=(c.lock?'':LEGEND)+task(lines)+`<p class="mnote expl">${shr?'SHR <b>schiebt</b>: Rechts herausfallende Bits verschwinden, links kommen Nullen nach (lila).':'ROTR <b>dreht</b>: Bits, die rechts herausfallen, kommen links wieder herein.'} Der goldene Rand markiert das erste Bit von ${lab}.</p>
+    <div class="rrow"><div class="rh"><b>${lab} (Ausgangswert)</b><span class="mono">${hx(x)}</span></div>${cells(x,{m:0})}</div>`+
+    s.ops.map((op,j)=>{const o=off[j],ok=o===op[1];return `<div class="rrow${ok?' ok':''}" id="rr${j}"><div class="rh"><b>${op[0]} ${op[1]}</b><span>${ok?`<span class="ok">✓ verschoben um ${o}</span>`:`verschoben um <b>${o}</b> · Ziel: ${op[1]}`}</span></div>${cells(val(j),{m:o,z:op[0]==='SHR'?o:0})}`+
+      (c.lock?'':`<div class="rbtn"><button class="act" data-j="${j}" data-d="-1" aria-label="eine Stelle zurück">◀ 1</button><button class="act" data-j="${j}" data-d="1" aria-label="eine Stelle weiter">1 ▶</button><button class="act" data-j="${j}" data-d="4" aria-label="vier Stellen weiter">4 ▶</button></div>`)+`</div>`;}).join('')+
+    (s.done?`<p class="mnote good">✓ ${shr?'Richtig verschoben.':'Alle Kopien stehen richtig.'} Im XOR-Schritt werden sie verknüpft.</p>`:'');
+    if(c.lock)return;
+    el.onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const j=+b.dataset.j;let o=off[j]+(+b.dataset.d);o=s.ops[j][0]==='SHR'?Math.max(0,Math.min(31,o)):((o%32)+32)%32;off[j]=o;if(K.rot.ok(s))c.solved();else c.upd();};
+  }},
+ bit:{n:()=>8,init:()=>({ans:Array(8).fill(-1),bad:null,msg:''}),
+  tick(s,k,bad){const b=bitAt(s.res,s.win*8+k);s.st.ans[k]=bad?1-b:b;},
+  ok:s=>s.st.ans.every((a,k)=>a===bitAt(s.res,s.win*8+k)),
+  hint(s){const k=s.st.ans.findIndex((a,k)=>a!==bitAt(s.res,s.win*8+k));return `Der Fehler steckt in den ${half(k)}`;},
+  render(s,el,c){
+    const st=s.st,win=s.win,fix=s.err,ans=st.ans;
+    const lines=fix?[`<b class="bad">${esc(s.errBy)} hat sich verrechnet:</b> Genau ein Ergebnisbit im gelb umrandeten Byte ist falsch. ${s.hint}.`,`Prüfe jede Spalte mit der Regel: ${RULES[s.op]}`,'Tippe auf das falsche Ergebnisfeld, um es umzudrehen (0 ↔ 1), und dann auf <b>Prüfen</b>.']
+      :['Gerechnet wird das <b>gelb umrandete Byte</b> (8 Spalten). Die Zahlentabelle unten zeigt genau diese 8 Spalten groß.',`Lies jede Spalte von oben nach unten und wende die Regel an: ${RULES[s.op]}`,'Tippe auf das <b>?</b>-Feld unter der Spalte: einmal = 1, nochmal = 0. Fülle alle 8 Felder und tippe dann auf <b>Prüfen</b>.'];
+    let rr='';for(let i=0;i<32;i++){const inW=(i>>3)===win,b=inW?ans[i-win*8]:bitAt(s.res,i);rr+=`<i class="${b===1?'o':''}${inW?' w':' f'}${inW&&b<0?' q':''}"></i>`;}
+    el.innerHTML=(c.lock?'':LEGEND)+task(lines)+s.rows.map(r=>`<div class="rrow"><div class="rh"><b>${r.l}</b><span class="mono">${hx(r.v)}</span></div>${cells(r.v,{w:win})}</div>`).join('')+
+    `<div class="rrow"><div class="rh"><b>Ergebnis</b><span>Byte ${win+1} von 4 · Bits ${win*8}–${win*8+7}</span></div><div class="br">${rr}</div></div>`+
+    `<p class="zcap">Zahlentabelle für das gelbe Byte – oben die Eingaben, unten das Ergebnis:</p><div class="zoom" style="grid-template-columns:auto repeat(8,minmax(0,1fr))">`+
+    s.rows.map(r=>`<span class="zl">${r.s}</span>`+[0,1,2,3,4,5,6,7].map(k=>`<span class="zd">${bitAt(r.v,win*8+k)}</span>`).join('')).join('')+`<span class="zl">=</span>`+
+    [0,1,2,3,4,5,6,7].map(k=>c.lock?`<span class="zd${s.worker&&k===s.kk-1?' act0':''}">${ans[k]<0?'·':ans[k]}</span>`:`<button class="tg act${st.bad&&st.bad[k]?' badc':''}" data-c="${k}" aria-label="Ergebnisbit ${k+1}, tippen zum Ändern">${ans[k]<0?'?':ans[k]}</button>`).join('')+`</div>`+
+    (c.lock?'':'<div class="row"><button class="go act" id="bChk">Prüfen</button></div>')+
+    `<p class="mnote${s.done?' good':''}">${s.done?'✓ Richtig! Die übrigen 24 Bits entstehen genauso: <span class="mono">'+hx(s.res)+'</span>':st.msg}</p>`;
+    if(c.lock)return;
+    el.onclick=e=>{const t=e.target.closest('[data-c]');if(t){const k=+t.dataset.c;ans[k]=ans[k]===1?0:1;st.bad=null;st.msg='';c.upd();return;}
+      if(e.target.id==='bChk'){const bad=[];let nb=0,q=0;for(let k=0;k<8;k++){if(ans[k]<0)q++;bad[k]=ans[k]!==bitAt(s.res,win*8+k);if(bad[k])nb++;}
+        if(!nb){st.bad=null;c.solved();}else{if(!q)c.miss();st.bad=bad;st.msg=q?`Noch ${q} ?-Felder offen – tippe sie an.`:`${nb} ${nb===1?'Feld ist':'Felder sind'} noch falsch (rot markiert).`;c.upd();}}};
+  }},
+ add:{n:()=>8,init:()=>({col:0,ans:Array(8).fill(-1),msg:'',good:false}),
+  tick(s,k,bad){const b=(((s.x+s.y)>>>0)>>>k)&1;s.st.ans[k]=bad?1-b:b;s.st.col=k+1;},
+  ok:s=>s.st.ans.every((a,j)=>a===((((s.x+s.y)>>>0)>>>j)&1)),
+  hint(s){const r=(s.x+s.y)>>>0,j=s.st.ans.findIndex((a,j)=>a!==((r>>>j)&1));return `Der Fehler steckt in den ${j<4?'Spalten 1–4 von rechts':'Spalten 5–8 von rechts'}`;},
+  render(s,el,c){
+    const x=s.x,y=s.y,r=(x+y)>>>0,ov=x+y>=4294967296,st=s.st,fix=s.err,col=st.col,C=[0];for(let j=0;j<32;j++)C[j+1]=(((x>>>j)&1)+((y>>>j)&1)+C[j])>>1;
+    const COLS=[7,6,5,4,3,2,1,0],showC=j=>fix||s.done||j<=col;
+    const lines=fix?[`<b class="bad">${esc(s.errBy)} hat sich verrechnet:</b> Ein Ergebnisbit ist falsch. ${s.hint}.`,'Rechne die Spalten nach: Übertrag + beide Bits – stehen bleibt die letzte Ziffer.','Tippe auf das falsche Ergebnisfeld (gestrichelt), um es umzudrehen, dann auf <b>Prüfen</b>.']
+      :['Addiere Spalte für Spalte <b>von rechts nach links</b>. Die gelb umrandete Spalte ist gerade dran.',`Zähle in dieser Spalte zusammen: Übertrag + Bit von ${s.xl} + Bit von ${s.yl}. 0 → schreibe 0 · 1 → schreibe 1 · 2 (binär 10) → schreibe 0, merke 1 · 3 (binär 11) → schreibe 1, merke 1.`,'Tippe unten auf <b>0</b> oder <b>1</b> – das Bit, das stehen bleibt. Der Übertrag erscheint dann über der nächsten Spalte.'];
+    let h=`<p class="zcap">Die untersten 8 Bit von ${s.xl} und ${s.yl} – rechts ist das niedrigste Bit:</p><div class="zoom" style="grid-template-columns:auto repeat(8,minmax(0,1fr))"><span class="zl">Übertrag</span>`+COLS.map(j=>`<span class="zd c${!fix&&j===col?' act0':''}">${showC(j)?C[j]:''}</span>`).join('')+
+      `<span class="zl">${s.xl}</span>`+COLS.map(j=>`<span class="zd${!fix&&j===col?' act0':''}">${(x>>>j)&1}</span>`).join('')+
+      `<span class="zl">${s.yl}</span>`+COLS.map(j=>`<span class="zd${!fix&&j===col?' act0':''}">${(y>>>j)&1}</span>`).join('')+`<span class="zl">=</span>`+
+      COLS.map(j=>fix&&!c.lock?`<button class="tg act${st.bad&&st.bad[j]?' badc':''}" data-t="${j}">${st.ans[j]}</button>`:`<span class="zd${!fix&&j===col&&!s.done?' act0':''}">${st.ans[j]>=0?st.ans[j]:j===col&&!c.lock?'?':''}</span>`).join('')+`</div>`;
+    if(!c.lock&&!fix&&col<8)h+=`<p class="zcap">Ergebnisbit für die gelb umrandete Spalte:</p><div class="row pick"><button class="act" data-v="0">0</button><button class="act" data-v="1">1</button></div>`;
+    if(fix&&!c.lock)h+='<div class="row"><button class="go act" id="bChk">Prüfen</button></div>';
+    if(s.done)h+=`<p>Die oberen 24 Bit laufen genauso. Ergebnis: ${s.xl} + ${s.yl} = <code>${hx(r)}</code>${ov?' – der Übertrag aus dem obersten Bit fällt weg (modulo 2<sup>32</sup>).':''}</p>${s.more?`<p class="mnote">${s.more}</p>`:''}`;
+    el.innerHTML=(c.lock?'':LEGEND)+task(lines)+`<div class="rh"><span>${s.xl} = <code>${hx(x)}</code></span><span>${s.yl} = <code>${hx(y)}</code></span></div>`+h+`<p class="mnote${st.good?' good':''}">${s.done?'':st.msg}</p>`;
+    if(c.lock)return;
+    el.onclick=e=>{
+      const b=e.target.closest('[data-v]');
+      if(b&&col<8&&!fix){const v=+b.dataset.v,xb=(x>>>col)&1,yb=(y>>>col)&1,sm=xb+yb+C[col];
+        if(v===((r>>>col)&1)){st.ans[col]=v;st.col++;st.good=true;st.msg=st.col<8?`✓ Richtig. Übertrag in die nächste Spalte: ${C[st.col]}`:'';if(st.col>=8){c.solved();return;}}
+        else{c.miss();st.good=false;st.msg=`Nicht ganz: Übertrag ${C[col]} + ${xb} + ${yb} = ${sm}, binär ${sm.toString(2)}. Stehen bleibt die letzte Ziffer.`;}c.upd();return;}
+      const t=e.target.closest('[data-t]');if(t){const j=+t.dataset.t;st.ans[j]=1-st.ans[j];st.bad=null;st.msg='';c.upd();return;}
+      if(e.target.id==='bChk'){if(K.add.ok(s)){st.col=8;st.bad=null;c.solved();}else{c.miss();st.bad=COLS.reduce((o,j)=>(o[j]=st.ans[j]!==((r>>>j)&1),o),[]);st.good=false;st.msg='Noch nicht richtig – rot markiert.';c.upd();}}};
+  }},
+ pad:{n:()=>3,init:()=>({ph:0,msg:'',good:false}),
+  tick(s,k){s.st.ph=k+1;},ok:s=>s.st.ph>=3,
+  render(s,el,c){
+    const bytes=s.bytes,L=bytes.length,bits=L*8,lenb=[0,0,0,0,0,0,bits>>>8,bits&255],wj=s.wj,st=s.st,ph=st.ph,click=!c.lock&&(ph===0||ph===2);
+    let g='<div class="pgrid">';for(let i=0;i<64;i++){let v='',ch='',cls='';
+      if(i<L){v=hex2(bytes[i]);ch=bytes[i]===32?'␣':bytes[i]>32&&bytes[i]<127?String.fromCharCode(bytes[i]):'·';cls='m';}
+      else if(ph>=1&&i===L){v='80';ch='1-Bit';cls='one';}
+      else if(ph>=2&&i>=56){v=hex2(lenb[i-56]);ch='Länge';cls='len';}
+      else if(ph>=2){v='00';cls='zero';}
+      if(ph>=3&&(i>>2)===wj)cls+=' wsel';if(click)cls+=' act';
+      g+=`<button data-i="${i}" class="${cls}" ${click?'':'disabled'} aria-label="Byte ${i}"><b>${v||'&nbsp;'}</b><small>${esc(ch)||'&nbsp;'}</small></button>`;}
+    g+='</div>';
+    const q=[['Das Raster unten hat 64 Zellen = 64 Byte. Grün sind die Bytes der Nachricht (oben Hex-Wert, unten das Zeichen).','Direkt hinter die Nachricht kommt ein einzelnes 1-Bit, geschrieben als Byte <b>0x80</b> = 1000 0000.','<b>Tippe auf die Zelle</b>, in die dieses Byte gehört.'],
+      [`Die letzten 8 Byte des Blocks speichern die Länge der Nachricht <b>in Bit</b>. Die Nachricht hat <b>${L} Byte</b>.`,'Rechne: Byte × 8 = Bit.','<b>Tippe die Zahl in das Eingabefeld</b> und dann auf <b>Prüfen</b>.'],
+      ['Alles zwischen 1-Bit und Länge wird mit Nullen gefüllt (grau). Jetzt wird der Block in 16 Wörter zu je 4 Byte zerlegt: W0 = Byte 0–3, W1 = Byte 4–7, …',`<b>Tippe auf das erste Byte von W${wj}.</b>`],
+      [`W${wj} = <code>${hx(TR.W[wj])}</code> (türkis umrandet). Alle 16 Wörter W0–W15 stehen jetzt bereit.`]][ph];
+    el.innerHTML=(click||ph===1&&!c.lock?LEGEND:'')+task(q)+(ph===1&&!c.lock?`<div class="row"><input type="number" id="pLen" class="act" inputmode="numeric" placeholder="Anzahl Bit" aria-label="Länge in Bit"><button class="go act" id="pOk">Prüfen</button></div>`:'')+g+`<p class="mnote${st.good?' good':''}">${st.msg}</p>`;
+    if(c.lock)return;
+    const chk=()=>{const v=+el.querySelector('#pLen').value;if(v===bits){st.ph=2;st.good=true;st.msg=`✓ ${bits} Bit = 0x${bits.toString(16)} steht jetzt in den letzten Bytes (blau).`;}else{c.miss();st.good=false;st.msg=`Noch nicht. ${L} Byte × 8 Bit = ?`;}c.upd();};
+    el.onclick=e=>{const b=e.target.closest('[data-i]');
+      if(b){const i=+b.dataset.i;
+        if(ph===0){if(i===L){st.ph=1;st.good=true;st.msg='✓ Genau – direkt nach dem letzten Nachrichtenbyte.';}else{c.miss();st.good=false;st.msg=i<L?'Diese Zelle gehört noch zur Nachricht. Das 1-Bit kommt dahinter.':'Zu weit: Das 1-Bit kommt unmittelbar nach dem letzten grünen Byte.';}c.upd();}
+        else if(ph===2){if(i===4*wj){st.ph=3;st.good=true;st.msg='✓ Richtig!';c.solved();}else{c.miss();st.good=false;st.msg=`Nicht ganz: W${wj} beginnt bei Byte ${wj} × 4.`;c.upd();}}}
+      if(e.target.id==='pOk')chk();};
+    el.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='pLen')chk();};
+    if(ph===1)setTimeout(()=>el.querySelector('#pLen')?.focus({preventScroll:true}),0);
+  }},
+ reg:{n:()=>6,init:()=>({placed:{},pick:-1,msg:'',good:false}),
+  tick(s,k){const j=[1,2,3,5,6,7][k];s.st.placed[j]=j-1;},ok:s=>Object.keys(s.st.placed).length===6,
+  render(s,el,c){
+    const r=s.r,old=TR.st[r],nw=TR.st[r+1],N='abcdefgh',need={1:0,2:1,3:2,5:4,6:5,7:6},st=s.st,placed=st.placed,fin=Object.keys(placed).length===6,lk=c.lock||fin;
+    el.innerHTML=(lk?'':LEGEND)+task(['Regel: Jedes neue Register bekommt den alten Wert seines <b>linken Nachbarn</b> (b\' ← a). Ausnahmen: a\' = T1 + T2 und e\' = d + T1 stehen schon fest (grün).',
+      '<b>Tippe zuerst auf ein altes Register</b> (obere Reihe) – es wird gelb markiert.','<b>Tippe dann auf das gestrichelte leere Feld</b> (untere Reihe), in das sein Wert wandert. Sechs Felder sind zu füllen.'])+
+    `<div class="rh"><b>Alt (vor Runde ${r})</b></div><div class="regs">`+old.map((v,k)=>`<button data-o="${k}" class="${lk?'':'act'}${st.pick===k?' sel':''}${Object.values(placed).includes(k)?' used':''}" ${lk?'disabled':''}><b>${N[k]}</b>${hx(v)}</button>`).join('')+
+    `</div><div class="rh"><b>Neu (nach Runde ${r})</b></div><div class="regs">`+nw.map((v,k)=>{const f=k===0||k===4||placed[k]!==undefined;return `<button data-n="${k}" class="${f?'fill':lk?'':'act'}" ${f||lk?'disabled':''}><b>${N[k]}'</b>${f?hx(v):'leer'}</button>`;}).join('')+
+    `</div><p class="mnote${st.good||fin?' good':''}">${fin?'✓ Alles weitergereicht. Der alte Wert von d steckt jetzt in e\', der von h in T1.':st.msg}</p>`;
+    if(lk)return;
+    el.onclick=e=>{const o=e.target.closest('[data-o]'),n=e.target.closest('[data-n]');
+      if(o){st.pick=+o.dataset.o;st.good=false;st.msg=`${N[st.pick]} ausgewählt – jetzt das leere Feld antippen, in das er wandert.`;c.upd();return;}
+      if(n){const k=+n.dataset.n;if(k===0||k===4||placed[k]!==undefined)return;
+        if(st.pick<0){st.good=false;st.msg='Tippe zuerst ein altes Register in der oberen Reihe an.';}
+        else if(need[k]===st.pick){placed[k]=st.pick;st.pick=-1;st.good=true;st.msg=`✓ Passt – noch ${6-Object.keys(placed).length} Felder.`;}
+        else{c.miss();st.good=false;st.msg=`Nicht ganz: ${N[k]}' bekommt den Wert seines linken Nachbarn.`;}
+        if(K.reg.ok(s))c.solved();else c.upd();}};
+  }}
+};
+const mk=(k,spec,sh,after,title,intro,d)=>{const s=Object.assign({k,spec,sh,after,title,intro,done:false,err:false,worker:null,kk:0,errAt:-1,hint:'',errBy:'',doneBy:''},d);s.st=K[k].init(s);return s;};
+function stepsFor(id){
+  const i=idx(id),T=TR;
+  if(id==='P')return[mk('pad','pad','Polsterung',[],'Polsterung','SHA-256 verarbeitet Blöcke von genau 64 Byte (512 Bit). Die Nachricht wird passend aufgefüllt und in 16 Wörter zerlegt.',{bytes:te.encode(J.msg),wj:1+((Math.random()*14)|0)})];
+  if(id==='F')return[mk('add','lift','Endaddition',[],'Schatz heben','Jedes Register wird zu seinem Startwert addiert: H0 + a, H1 + b, … Die erste dieser acht Additionen hebt den Schatz.',{x:H0u[0],xl:'H0',y:T.st[64][0],yl:'a',more:'Die anderen sieben Wörter laufen genauso. Zusammengesetzt ergeben die acht Wörter den Hash.'})];
+  if(id[0]==='S'){const x0=T.W[i-15],x1=T.W[i-2],a1=add(T.s1[i],T.W[i-7]),a2=add(a1,T.s0[i]);return[
+    mk('rot','rotr','σ0 ROTR',[],'σ0 – Drehen (ROTR)',`σ0 („sigma 0“) mischt das Wort W${i-15}. Zuerst zwei gedrehte Kopien.`,{lab:`W${i-15}`,x:x0,ops:[['ROTR',7],['ROTR',18]]}),
+    mk('rot','shr','σ0 SHR',[],'σ0 – Schieben (SHR)',`Die dritte Kopie von W${i-15} wird geschoben statt gedreht.`,{lab:`W${i-15}`,x:x0,ops:[['SHR',3]]}),
+    mk('bit','xor','σ0 XOR',[0,1],'σ0 – XOR',`Die drei Kopien von W${i-15} werden per XOR zu σ0 verknüpft.`,{op:'xor',rows:[{l:'ROTR 7',s:'↻7',v:rotr(x0,7)},{l:'ROTR 18',s:'↻18',v:rotr(x0,18)},{l:'SHR 3',s:'≫3',v:x0>>>3}],res:T.s0[i],win:rnd4()}),
+    mk('rot','rotr','σ1 ROTR',[],'σ1 – Drehen (ROTR)',`σ1 mischt das Wort W${i-2}: zwei gedrehte Kopien.`,{lab:`W${i-2}`,x:x1,ops:[['ROTR',17],['ROTR',19]]}),
+    mk('rot','shr','σ1 SHR',[],'σ1 – Schieben (SHR)',`Die dritte Kopie von W${i-2} wird geschoben.`,{lab:`W${i-2}`,x:x1,ops:[['SHR',10]]}),
+    mk('bit','xor','σ1 XOR',[3,4],'σ1 – XOR',`Die drei Kopien von W${i-2} werden per XOR zu σ1 verknüpft.`,{op:'xor',rows:[{l:'ROTR 17',s:'↻17',v:rotr(x1,17)},{l:'ROTR 19',s:'↻19',v:rotr(x1,19)},{l:'SHR 10',s:'≫10',v:x1>>>10}],res:T.s1[i],win:rnd4()}),
+    mk('add','add',`+ W${i-7}`,[5],`W${i} – Addition 1 von 3`,`W${i} = σ1 + W${i-7} + σ0 + W${i-16}. Addiert wird paarweise. Zuerst: σ1 + W${i-7}.`,{x:T.s1[i],xl:'σ1',y:T.W[i-7],yl:`W${i-7}`,more:'Diese Zwischensumme geht in die nächste Addition.'}),
+    mk('add','add','+ σ0',[2,6],`W${i} – Addition 2 von 3`,`Zur Zwischensumme (σ1 + W${i-7}) kommt σ0 dazu.`,{x:a1,xl:'Summe',y:T.s0[i],yl:'σ0',more:'Noch eine Addition, dann ist das Wort fertig.'}),
+    mk('add','add',`+ W${i-16}`,[7],`W${i} – Addition 3 von 3`,`Zum Schluss kommt W${i-16} dazu.`,{x:a2,xl:'Summe',y:T.W[i-16],yl:`W${i-16}`,more:`Fertig: W${i} = <code>${hx(T.W[i])}</code>`})];}
+  const [a,b,c,d,e,f,g]=T.st[i];return[
+    mk('rot','rotr','Σ1 ROTR',[],'Σ1 – Drehen (ROTR)','Σ1 („Sigma 1“) mischt Register e aus drei gedrehten Kopien.',{lab:'e',x:e,ops:[['ROTR',6],['ROTR',11],['ROTR',25]]}),
+    mk('bit','xor','Σ1 XOR',[0],'Σ1 – XOR','Die drei Kopien von e werden per XOR zu Σ1 verknüpft.',{op:'xor',rows:[{l:'ROTR 6',s:'↻6',v:rotr(e,6)},{l:'ROTR 11',s:'↻11',v:rotr(e,11)},{l:'ROTR 25',s:'↻25',v:rotr(e,25)}],res:T.S1[i],win:rnd4()}),
+    mk('bit','ch','Ch',[],'Ch – Auswahl','Register e entscheidet Bit für Bit, ob das Bit von f oder von g genommen wird.',{op:'ch',rows:[{l:'e',s:'e',v:e},{l:'f',s:'f',v:f},{l:'g',s:'g',v:g}],res:T.CH[i],win:rnd4()}),
+    mk('rot','rotr','Σ0 ROTR',[],'Σ0 – Drehen (ROTR)','Σ0 („Sigma 0“) mischt Register a aus drei gedrehten Kopien.',{lab:'a',x:a,ops:[['ROTR',2],['ROTR',13],['ROTR',22]]}),
+    mk('bit','xor','Σ0 XOR',[3],'Σ0 – XOR','Die drei Kopien von a werden per XOR zu Σ0 verknüpft.',{op:'xor',rows:[{l:'ROTR 2',s:'↻2',v:rotr(a,2)},{l:'ROTR 13',s:'↻13',v:rotr(a,13)},{l:'ROTR 22',s:'↻22',v:rotr(a,22)}],res:T.S0[i],win:rnd4()}),
+    mk('bit','maj','Maj',[],'Maj – Mehrheit','Die Register a, b und c stimmen Bit für Bit ab.',{op:'maj',rows:[{l:'a',s:'a',v:a},{l:'b',s:'b',v:b},{l:'c',s:'c',v:c}],res:T.MJ[i],win:rnd4()}),
+    mk('add','add','T1 +',[1,2],'T1 – Addieren',`T1 = h + Σ1 + Ch + K${i} + W${i}. Addiert werden hier Σ1 und Ch.`,{x:T.S1[i],xl:'Σ1',y:T.CH[i],yl:'Ch',more:`Mit h, K${i} und W${i} ergibt sich T1 = <code>${hx(T.T1[i])}</code>. Parallel: T2 = Σ0 + Maj = <code>${hx(T.T2[i])}</code>.`}),
+    mk('reg','reg','Register',[4,5,6],'Register weiterreichen','Zum Schluss jeder Runde rutschen die acht Register um eine Stelle weiter. Die neuen Werte für a und e sind schon berechnet.',{r:i})];
+}
+function getRun(id){let r=RUN[id];if(r)return r;const m=J.prog[id]||0;r=RUN[id]={steps:stepsFor(id),view:0,coord:null,grp:null,wait:null};r.steps.forEach((s,k)=>{if(m&(1<<k))s.done=true;});r.view=firstOpen(r);return r;}
+const firstOpen=r=>{const k=r.steps.findIndex(s=>!s.done);return k<0?r.steps.length-1:k;};
+const nDone=r=>r.steps.filter(s=>s.done).length;
+const allDone=r=>r.steps.every(s=>s.done);
+const pre=(r,k)=>r.steps[k].after.every(a=>r.steps[a].done);
+const stepFree=(r,k)=>{const s=r.steps[k];return!s.done&&!s.worker&&!s.err&&pre(r,k);};
+function markDone(id,k){const r=getRun(id);r.steps[k].done=true;J.prog[id]=(J.prog[id]||0)|(1<<k);dirty=true;save();}
+
+// ---------- Arbeit: Spezialisten, Koordinatoren, Mannschaft ----------
+function commission(id,k){
+  if(J.mine!=='own')return false;const r=getRun(id);if(k==null)k=r.view;const s=r.steps[k];if(!s||!stepFree(r,k)||!depsDone(id))return false;const sp=freeSpec(s.spec);if(!sp)return false;
+  s.worker=sp.id;s.kk=0;s.st=K[s.k].init(s);const n=K[s.k].n(s);s.errAt=Math.random()<eRate(sp)?Math.floor(Math.random()*n):-1;
+  BUSY[sp.id]={id,si:k,next:performance.now()+ivl(sp)};dirty=true;refreshIf(id);return true;
+}
+function workTick(now){
+  for(const sid in BUSY){const w=BUSY[sid];if(now<w.next)continue;const r=RUN[w.id],s=r&&r.steps[w.si],sp=specById(sid);if(!s||!sp){delete BUSY[sid];continue;}
+    K[s.k].tick(s,s.kk,s.kk===s.errAt);s.kk++;w.next=now+ivl(sp);
+    if(s.kk>=K[s.k].n(s)){delete BUSY[sid];s.worker=null;if(sp!==LIFT)sp.xp++;
+      if(K[s.k].ok(s)){s.doneBy=sp.name;markDone(w.id,w.si);}else{s.err=true;s.errBy=sp.name;s.hint=K[s.k].hint?K[s.k].hint(s):'';s.st.msg='';
+        toast(`${sp.name} (${SPEC[sp.t].n}) hat sich bei ${tName(w.id)} verrechnet – der Block ist rot. Finde den Fehler!`,true);buzz();}
+      dirty=true;}
+    refreshIf(w.id);}
+}
+function advance(id){const r=getRun(id);if(allDone(r)){completeTask(id);return;}r.view=firstOpen(r);refreshIf(id);dirty=true;}
+function completeTask(id){
+  J.st[id]='done';const r=RUN[id];if(r){r.coord=null;r.wait=null;}if(PZ&&PZ.id===id)closeModal();
+  if(id==='F'){finishHash();return;}
+  if(sel===id&&!r?.auto){const nx=nextReady();if(nx){sel=nx;}}
+  dirty=true;
+}
+const coordOf=id=>RUN[id]&&RUN[id].coord;
+const foreFree=()=>ST.fore-Object.keys(RUN).filter(k=>RUN[k].coord==='fore'&&J.st[k]!=='done').length;
+const lvlFree=()=>ST.lvl-new Set(Object.keys(RUN).filter(k=>RUN[k].coord==='lvl'&&J.st[k]!=='done').map(k=>RUN[k].grp)).size;
+function assignFore(id){if(J.mine!=='own'||foreFree()<1||J.st[id]==='done')return;const r=getRun(id);if(r.coord)return;r.coord='fore';r.auto=1;dirty=true;toast(`Vorarbeiter übernimmt ${tName(id)}.`);}
+function assignLvl(rr){if(J.mine!=='own'||lvlFree()<1)return;let any=false;for(const id of[rr>=16?'S'+rr:null,'R'+rr]){if(!id||J.st[id]==='done')continue;const r=getRun(id);if(r.coord)continue;r.coord='lvl';r.grp=rr;r.auto=1;any=true;}
+  if(any){dirty=true;toast(`Ebenenmeister übernimmt Ebene ${rr}${rr>=16?' mit Raum W'+rr:''}.`);}}
+function coordTick(){
+  if(J.mine!=='own'||J.done)return;
+  if(ST.ceo&&ST.ceoOn){for(const id of TASKS){if(J.st[id]==='done')continue;const r=getRun(id);if(!r.coord){r.coord='ceo';r.auto=1;}}}
+  else for(const id in RUN)if(RUN[id].coord==='ceo'){RUN[id].coord=null;RUN[id].wait=null;dirty=true;}
+  for(const id in RUN){const r=RUN[id];if(J.st[id]==='done'||!depsDone(id))continue;
+    if(!r.coord){if(r.auto&&allDone(r)&&!(PZ&&PZ.id===id))completeTask(id);continue;}
+    if(allDone(r)){const last=Math.max(...r.steps.map(s=>s.doneT||0));if(!(PZ&&PZ.id===id&&performance.now()-last<900))completeTask(id);continue;}
+    let wait=null;
+    r.steps.forEach((s,k)=>{if(!stepFree(r,k))return;if(!hasSpec(s.spec)){wait=wait||s.spec;return;}commission(id,k);});
+    if(r.wait!==wait){r.wait=wait;dirty=true;}
+    if(PZ&&PZ.id===id){const v=r.steps[r.view];if(v&&v.done&&!v.worker){const f=firstOpen(r);if(f!==r.view&&performance.now()-(v.doneT||0)>900){r.view=f;renderModal();}}}}
+}
+function crewTick(now){
+  if(J.mine!=='foreign'||J.done||!J.mode)return;
+  for(const id of TASKS){if(J.st[id]==='done'||J.assign.includes(id))continue;
+    if(CREW[id]){if(now>=CREW[id]){delete CREW[id];J.st[id]='done';dirty=true;if(id==='F'){finishHash();return;}}continue;}
+    if(depsDone(id))CREW[id]=now+(id[0]==='R'?170:id==='F'?900:260);}
+}
+function syncStates(){
+  for(const id of TASKS){if(J.st[id]==='done')continue;const r=RUN[id];let s='todo';
+    if(CREW[id])s='work';else if(r){if(r.steps.some(x=>x.err))s='err';else if(r.steps.some(x=>x.worker))s='work';}
+    if(J.st[id]!==s){J.st[id]=s;dirty=true;}}
+}
+function nextReady(){
+  if(J.mine==='foreign')return J.assign.find(t=>J.st[t]!=='done'&&depsDone(t))||null;
+  return TASKS.find(t=>J.st[t]==='err')||TASKS.find(t=>ready(t)&&!coordOf(t))||null;
+}
+function finishHash(){
+  const lz=lzHex(TR.hex);let lines;
+  if(J.mine==='foreign'){lines=J.mode==='shift'?[['Anteil am Schatz (Schicht)',40],[`Tiefe: ${lz} führende Null-Bits`,3*lz]]:[['Lohn für den Einzelauftrag',6]];ST.hF++;}
+  else{lines=[['Schatz deiner Mine',150],[`Tiefe: ${lz} führende Null-Bits`,10*lz],[`Korrigierte Fehler: ${J.fixes}`,3*J.fixes]];ST.hO++;}
+  const pen=Math.min(20,J.mistakes||0);if(pen)lines.push([`Eigene Fehler: ${J.mistakes} (höchstens −20)`,-pen]);
+  const total=Math.max(0,lines.reduce((a,l)=>a+l[1],0));ST.coins+=total;J.reward={lines,total,lz};J.done=true;J.doneAt=performance.now();sel=null;closeModal();liftT=performance.now();chime(.6);dirty=true;save();
+}
+function takeShift(){if(J.mine!=='foreign'||J.mode)return;const L=16+((Math.random()*12)|0);J.mode='shift';J.assign=[L,L+1,L+2].flatMap(r=>['S'+r,'R'+r]);sel='S'+L;focusOn(sel);dirty=true;save();toast(`Deine Schicht: Räume W${L}–W${L+2} und Ebenen ${L}–${L+2}.`);}
+function takeSingle(id){if(J.mine!=='foreign'||J.mode||!id||!(id[0]==='S'||id[0]==='R'))return;J.mode='single';J.assign=[id];dirty=true;save();toast(`Einzelauftrag: ${tName(id)}.`);}
+
+// ---------- Werkbank-Fenster ----------
+function canOpen(id){if(!J||J.done||J.st[id]==='done'||!depsDone(id))return false;return J.mine==='foreign'?J.assign.includes(id):true;}
+function openTask(id){if(!canOpen(id))return;const r=getRun(id),e=r.steps.findIndex(s=>s.err);r.view=e>=0?e:firstOpen(r);PZ={id};$('modal').classList.add('on');document.body.classList.add('lock');renderModal();$('modal').scrollTop=0;}
+function closeModal(){PZ=null;$('modal').classList.remove('on');document.body.classList.remove('lock');}
+function refreshIf(id){if(PZ&&PZ.id===id)renderModal();}
+function renderModal(){
+  if(!PZ)return;const id=PZ.id;if(J.st[id]==='done'){closeModal();return;}const r=getRun(id);if(r.view>=r.steps.length)r.view=firstOpen(r);
+  const k=r.view,s=r.steps[k],n=r.steps.length,ok=pre(r,k);
+  $('mStep').textContent=`${tName(id)} · ${nDone(r)} von ${n} Schritten erledigt${r.coord?' · koordiniert von '+COORDN[r.coord]:''}`;
+  const dep=[],cols=[];r.steps.forEach((x,j)=>{dep[j]=x.after.length?1+Math.max(...x.after.map(a=>dep[a])):0;(cols[dep[j]]=cols[dep[j]]||[]).push(j);});
+  const chip=j=>{const x=r.steps[j];return `<button class="chip ${x.done?'dn':x.err?'er':x.worker?'wk':stepFree(r,j)?'rd':''}${j===k?' cur':''}" data-v="${j}" title="${esc(x.title)}"${j===k?' aria-current="step"':''}>${x.done?'✓ ':x.err?'! ':x.worker?'⚙ ':''}${esc(x.sh)}</button>`;};
+  $('mChips').innerHTML=`<div class="flow">${cols.map(c=>`<div class="fgrp${c.length>1?' par':''}"${c.length>1?' title="Diese Schritte sind unabhängig und können gleichzeitig laufen"':''}>${c.map(chip).join('')}</div>`).join('<span class="farr" aria-hidden="true">→</span>')}</div>${cols.some(c=>c.length>1)?'<p class="flowcap">Gestrichelt gerahmte Schritte sind voneinander unabhängig und können gleichzeitig laufen.</p>':''}`;
+  {const f=$('mChips').querySelector('.flow'),cc=f&&f.querySelector('.cur');if(cc)f.scrollLeft=Math.max(0,cc.offsetLeft-f.clientWidth/2+cc.offsetWidth/2);}
+  $('mTitle').textContent=s.title;$('mIntro').innerHTML=s.intro+(ok||s.done?'':`<br><b>Wartet auf:</b> ${s.after.filter(a=>!r.steps[a].done).map(a=>esc(r.steps[a].sh)).join(', ')} – diese Schritte müssen zuerst fertig sein.`);
+  const body=$('mBody'),el=document.createElement('div');body.innerHTML='';body.appendChild(el);
+  const lock=s.done||!!s.worker||!ok;
+  K[s.k].render(s,el,{lock,miss:()=>{J.mistakes=(J.mistakes||0)+1;},upd:renderModal,solved:()=>{s.doneT=performance.now();if(s.err){s.err=false;J.fixes++;const sp=ST.spec.find(p=>p.name===s.errBy);if(sp)sp.xp++;toast('Fehler korrigiert – weiter geht’s.');}markDone(id,k);swingKick=performance.now();chime(.5);renderModal();}});
+  {const tail=document.createElement('div');tail.className='explain';el.querySelectorAll(':scope > .legend, :scope > .rule, :scope > .mnote.expl').forEach(nd=>tail.appendChild(nd));if(tail.childNodes.length)el.appendChild(tail);
+   if(s.err){const al=document.createElement('p');al.className='alert';al.innerHTML=`<b>${esc(s.errBy)} hat sich verrechnet.</b> ${s.hint?esc(s.hint)+'.':'Eine Zeile ist falsch eingestellt.'} Korrigiere den Fehler – die Anleitung steht unten.`;el.prepend(al);}}
+  if(lock)el.classList.add('solved');
+  const fm=$('mFootMsg'),bh=$('mHire'),bn=$('mNext');bh.hidden=true;bn.hidden=true;fm.className='';fm.innerHTML='';
+  if(s.done){const all=allDone(r),nx=firstOpen(r);
+    if(r.coord){fm.className='good';fm.textContent=all?'Alles erledigt – der Koordinator schließt die Aufgabe ab.':'Erledigt – der Koordinator macht automatisch weiter.';}
+    else{bn.hidden=false;bn.disabled=false;bn.textContent=all?'Aufgabe abschließen':`Weiter zu: ${r.steps[nx].sh}`;fm.className='good';fm.textContent=s.doneBy?`${s.doneBy} ist fertig.`:'Geschafft!';}}
+  else if(s.worker){const sp=specById(s.worker);fm.innerHTML=`<b>${esc(sp.name)}</b> (${sp.t==='lift'?'Werkzeug':SPEC[sp.t].n}) arbeitet … Teilschritt ${s.kk} von ${K[s.k].n(s)}`;}
+  else if(s.err)fm.innerHTML='<span class="bad">Fehler korrigieren, dann geht es weiter.</span>';
+  else if(!ok)fm.textContent='Dieser Schritt wartet noch auf andere Schritte – oben in der Leiste siehst du, welche.';
+  else if(J.mine==='own'){const t=s.spec,has=hasSpec(t),fr=freeSpec(t);bh.hidden=false;bh.disabled=!fr;
+    bh.textContent=t==='lift'?(has?(fr?'Schatzheber einsetzen':'Schatzheber im Einsatz'):'Kein Schatzheber'):(has?(fr?`${SPEC[t].n} beauftragen`:`Alle ${SPEC[t].n} beschäftigt`):`Kein ${SPEC[t].n} angestellt`);
+    fm.textContent=r.wait===t?'Der Koordinator wartet auf dich: löse diesen Schritt selbst.':'Löse den Schritt selbst – oder beauftrage einen Spezialisten.';}
+  else fm.textContent='Löse den Schritt selbst.';
+}
+$('mChips').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b||!PZ)return;getRun(PZ.id).view=+b.dataset.v;renderModal();});
+$('mHire').addEventListener('click',()=>{if(PZ){commission(PZ.id,getRun(PZ.id).view);renderModal();}});
+$('mNext').addEventListener('click',()=>{if(PZ)advance(PZ.id);});
+$('mClose').addEventListener('click',closeModal);
+
+// ---------- Isometrische Mine ----------
+const iv=$('iso'),ic=iv.getContext('2d');
+let PAL,SPR=new Map(),NOISE=null,NOISEP=null,GLOW=null,HOLE=null,CLOUDS=[],zoomIdx=1,zoom=2,cssW=300,cssH=400,dpr=1,camX=0,camY=-40,camT=null,liftT=-1,parts=[];
+const DY=56,SURF=60,lvY=r=>SURF+76+r*DY,VAULT=lvY(64)+20,WORLD_H=VAULT+70,SKY_TOP=-70;
+const band=r=>Math.max(0,Math.min(3,r>>4));
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const hsl=(h,s,l)=>`hsl(${h} ${s}% ${Math.max(0,Math.min(100,l))}%)`;
+function makePal(){
+  const R=mulberry(ST.seed),t=R();
+  PAL={tod:t<.5?'day':t<.8?'dusk':'night',gh:85+R()*40,dh:22+R()*10,ore:[[45,90,58],[150,70,48],[280,60,62],[190,80,60]][(R()*4)|0],
+    shirt:(R()*360)|0,helm:[45,10,200,130][(R()*4)|0],skin:[[28,55,72],[25,45,58],[22,40,42],[30,60,80]][(R()*4)|0],
+    bands:[[28,22,44],[212,7,46],[222,16,38],[262,20,32]].map(b=>[b[0]+(R()-.5)*12,b[1],b[2]])};
+  SPR.clear();GLOW=null;HOLE=null;
+  NOISE=document.createElement('canvas');NOISE.width=NOISE.height=48;const g=NOISE.getContext('2d');
+  for(let i=0;i<260;i++){g.fillStyle=`rgba(${R()<.5?'0,0,0':'255,255,255'},${.04+R()*.07})`;g.fillRect((R()*48)|0,(R()*48)|0,1+((R()*2)|0),1);}
+  NOISEP=ic.createPattern(NOISE,'repeat');
+  CLOUDS=[];for(let i=0;i<5;i++){const c={x:-120+R()*240,y:-60+R()*40,sp:1+R()*2,b:[]};const w=3+((R()*4)|0);for(let j=0;j<w;j++){c.b.push([j*5,0,5,3]);if(R()<.6)c.b.push([j*5,-3,5,3]);}CLOUDS.push(c);}
+}
+function cube(m,b){
+  const k=m+b;let c=SPR.get(k);if(c)return c;c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
+  const R=mulberry((ST.seed^(b*7919))+m.length*131+m.charCodeAt(0)*17+m.charCodeAt(m.length-1)*3);
+  const rk=PAL.bands[b],fl=[PAL.dh,38,40],B={rock:rk,ore:rk,floor:fl,railx:fl,raily:fl,grass:[PAL.gh,52,42],wood:[PAL.dh+4,42,33],leaf:[PAL.gh+8,48,32],red:[4,62,42]}[m];
+  const S=(m==='floor'||m==='railx'||m==='raily'||m==='red')?rk:m==='grass'?[PAL.dh,42,32]:B;
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+    let f=null;if(y<8){const hw=y<4?(y+1)*2:(8-y)*2;if(x>=8-hw&&x<=7+hw)f='t';}
+    if(!f&&y>=4){if(x<8&&y<=11+(x>>1))f='l';else if(x>=8&&y<=11+((15-x)>>1))f='r';}
+    if(!f)continue;
+    let [h,s,l]=f==='t'?B:S;l+=(f==='t'?7:f==='l'?-10:-3)+(R()-.5)*9;
+    if(f==='t'&&(m==='floor'||m==='railx'||m==='raily'))l+=((x+2*y)>>2)&1?3:-3;
+    if(f==='t'&&m==='railx'){const u=x-2*y;if(u===-5||u===-4||u===5||u===6){h=0;s=0;l=26;}}
+    if(f==='t'&&m==='raily'){const u=x+2*y;if(u===9||u===10||u===19||u===20){h=0;s=0;l=26;}}
+    if(m==='ore'&&R()<.14){[h,s,l]=PAL.ore;l+=(R()-.5)*22;}
+    if(m==='grass'&&f!=='t'&&y<=5+(f==='l'?x>>1:(15-x)>>1)){h=PAL.gh;s=50;l=34+(R()-.5)*8;}
+    if(m==='red'&&f==='t'&&R()<.25){h=0;s=85;l=64;}
+    g.fillStyle=hsl(h,s,l);g.fillRect(x,y,1,1);}
+  SPR.set(k,c);return c;
+}
+function diamond(col){const c=document.createElement('canvas');c.width=16;c.height=8;const g=c.getContext('2d');g.fillStyle=col;for(let y=0;y<8;y++){const hw=y<4?(y+1)*2:(8-y)*2;g.fillRect(8-hw,y,hw*2,1);}return c;}
+const glowS=()=>GLOW||(GLOW=diamond(hsl(PAL.ore[0],PAL.ore[1],72)));
+const holeS=()=>HOLE||(HOLE=diamond('#0a0806'));
+const dc=(m,b,ay,gx,gy,gz)=>ic.drawImage(cube(m,b),(gx-gy)*8-8,ay+(gx+gy)*4-gz*8);
+function pline(x0,y0,x1,y1,c){ic.fillStyle=c;const n=Math.max(1,Math.round(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let i=0;i<=n;i++)ic.fillRect(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n),1,1);}
+function drawCubes(L,b,ay,pulse){
+  L.sort((p,q)=>(p[0]+p[1])-(q[0]+q[1])||p[2]-q[2]);
+  for(const [gx,gy,gz,m,lit] of L){dc(m,b,ay,gx,gy,gz);if(lit){ic.globalAlpha=pulse;ic.drawImage(glowS(),(gx-gy)*8-8,ay+(gx+gy)*4-gz*8);ic.globalAlpha=1;}}
+}
+// kleine Figuren
+const MINER=["..HHHHH...",".HHHHHHL..",".HHHHHHH..","..SSSSS...","..SSESE...","..SSSSS...","..BBBBB...",".CCCCCCC..",".CCCCCCC..",".SCCCCC...","..PPPPP...","..PP.PP...","..PP.PP...",".KKK.KKK.."];
+function avatar(x,y,t,flip){
+  const P=PAL,col={H:hsl(P.helm,70,52),L:'#fff6c2',S:hsl(...P.skin),E:'#1a1410',B:hsl(P.dh,35,26),C:hsl(P.shirt,45,42),P:hsl(220,30,28),K:'#2a1f18'},x0=x-5,y0=y-14;
+  MINER.forEach((row,j)=>{for(let i=0;i<10;i++){const k=row[i];if(k==='.')continue;ic.fillStyle=col[k];ic.fillRect(flip?x0+9-i:x0+i,y0+j,1,1);}});
+  let ang=-1.9;const p=(t-swingKick)/420;if(p>=0&&p<1)ang=p<.5?-1.9+2.35*(p/.5)**2:.45-2.35*((p-.5)/.5);
+  const sx=flip?-1:1,px=x0+(flip?2:7),py=y0+9,ca=Math.cos(ang)*sx,sa=Math.sin(ang);
+  ic.fillStyle=hsl(P.dh,45,38);for(let s=0;s<8;s++)ic.fillRect(Math.round(px+ca*s),Math.round(py+sa*s),1,1);
+  const hx_=px+ca*8,hy=py+sa*8;for(let s=-3;s<=3;s++){ic.fillStyle=Math.abs(s)===3?'#6f7684':'#b9c0cc';ic.fillRect(Math.round(hx_-sa*s*sx),Math.round(hy+ca*s*sx),1,1);}
+}
+function worker(x,y,w,working,t,prog){
+  const H=hsl(w.hue,70,55),C=hsl(w.hue,35,36),rows=["..HH..",".HHHH.","..SS..",".CCCC.","CCCCCC",".CCCC.",".P..P.",".P..P."],ph=working&&Math.sin(t/90+x)>0,bob=ph?1:0;
+  rows.forEach((row,j)=>{for(let i=0;i<6;i++){const k=row[i];if(k==='.')continue;ic.fillStyle=k==='H'?H:k==='S'?'#e8c7a0':k==='C'?C:'#2f3550';ic.fillRect(x-3+i,y-8+j-bob,1,1);}});
+  if(working){ic.fillStyle='#8a6a3a';if(ph){ic.fillRect(x+3,y-8,1,4);ic.fillStyle='#b9c0cc';ic.fillRect(x+2,y-9,3,1);}else{ic.fillRect(x+3,y-5,3,1);ic.fillStyle='#b9c0cc';ic.fillRect(x+6,y-6,1,3);}
+    if(prog!=null){ic.fillStyle='#120e0b';ic.fillRect(x-6,y-13,12,2);ic.fillStyle='#7cc449';ic.fillRect(x-6,y-13,Math.round(12*prog),2);}}
+}
+function gem(x,y,hue,bad){const L=bad?'#ffb0a4':hsl(hue,85,74),M=bad?'#e2563f':hsl(hue,72,54),D=bad?'#7a1a10':hsl(hue,60,30),p=(a,b,c)=>{ic.fillStyle=c;ic.fillRect(x+a,y+b,1,1);};
+  p(1,0,L);p(0,1,L);p(1,1,M);p(2,1,M);p(0,2,M);p(1,2,L);p(2,2,D);p(0,3,M);p(1,3,M);p(2,3,D);p(1,4,D);}
+function lantern(x,y,t){ic.fillStyle='#3a2a1a';ic.fillRect(x,y-6,1,6);ic.fillStyle=Math.sin(t/120+x)>-.3?'#ffd75e':'#ffb347';ic.fillRect(x-1,y-8,2,2);
+  ic.save();ic.globalCompositeOperation='lighter';const g=ic.createRadialGradient(x,y-7,0,x,y-7,16);g.addColorStop(0,'rgba(255,190,90,.32)');g.addColorStop(1,'rgba(255,190,90,0)');ic.fillStyle=g;ic.fillRect(x-16,y-23,32,32);ic.restore();}
+function chest(x,y){ic.fillStyle='#2a1a0e';ic.fillRect(x-1,y-1,12,10);ic.fillStyle=hsl(PAL.dh,50,34);ic.fillRect(x,y+3,10,5);ic.fillStyle=hsl(PAL.dh,50,44);ic.fillRect(x,y,10,3);ic.fillStyle='#2a1a0e';ic.fillRect(x,y+3,10,1);ic.fillStyle='#f2c14e';ic.fillRect(x+4,y+3,2,2);}
+
+function boss(x,y,k,wait,t){
+  const C=k==='fore'?{h:'#f08a24',b:'#c8661a',m:'#2f3550'}:k==='lvl'?{h:'#f3f3f3',b:'#2f5fa8',m:'#1e2a44'}:{h:'#151515',b:'#2a2a33',m:'#151515'};
+  const rows=k==='ceo'?["..HH..","..HH..",".HHHH.","..SS..",".BWWB.","BBWWBB",".BBBB.",".M..M.",".M..M."]:["..HH..",".HHHH.","..SS..",".BBBB.","BBBBCC",".BBBC.",".M..M.",".M..M."],H=rows.length;
+  rows.forEach((row,j)=>{for(let i=0;i<6;i++){const q=row[i];if(q==='.')continue;ic.fillStyle=q==='H'?C.h:q==='S'?'#e8c7a0':q==='B'?C.b:q==='W'?'#e8e8e8':q==='C'?'#f2efe6':C.m;ic.fillRect(x-3+i,y-H+j,1,1);}});
+  ic.fillStyle='#3a2a1a';ic.fillRect(x+4,y-13,1,13);ic.fillStyle=k==='fore'?'#f08a24':k==='lvl'?'#4f8ad8':'#f2c14e';ic.fillRect(x+5,y-13,5,3);
+  if(wait&&Math.floor(t/400)%2===0){ic.fillStyle='#fff';for(const dx of[-4,-2,0])ic.fillRect(x+dx,y-H-3,1,1);}
+}
+function who(id){if(CREW[id])return{hue:28,prog:null};for(const sid in BUSY){const w=BUSY[sid];if(w.id===id){const sp=specById(sid),s=RUN[id]&&RUN[id].steps[w.si];return{hue:sp.hue,prog:s?s.kk/K[s.k].n(s):null};}}return null;}
+// Geometrie: Ebene r = Stollen am Schacht, Raum W_r am Ende des Stollens; gerade Ebenen rechts, ungerade links
+const roomState=r=>r<16?(J.st.P==='done'?'done':J.st.P):J.st['S'+r];
+const roomId=r=>r<16?'P':'S'+r;
+const ENTS=[{id:'P',box:[-46,SURF-44,46,SURF+30],c:[0,SURF],stand:[-18,SURF+10]}];
+for(let r=0;r<64;r++){const s=r%2===0?1:-1,ay=lvY(r);
+  ENTS.push({id:'R'+r,r,box:s>0?[-8,ay-4,32,ay+32]:[-32,ay-4,8,ay+32],c:[12*s,ay+12]});
+  ENTS.push({id:roomId(r),r,room:1,box:s>0?[16,ay,72,ay+44]:[-72,ay,-16,ay+44],c:[40*s,ay+22]});}
+ENTS.push({id:'F',box:[-40,VAULT-14,40,VAULT+40],c:[0,VAULT+12]});
+function entOf(id){return ENTS.find(e=>e.id===id&&!(id==='P'&&e.room));}
+function hit(ax,ay){let best=null,bd=1e9;for(const e of ENTS){const b=e.box;if(ax<b[0]||ax>b[2]||ay<b[1]||ay>b[3])continue;const d=Math.hypot(ax-e.c[0],ay-e.c[1]);if(d<bd){bd=d;best=e;}}return best;}
+
+function drawLevel(r,t,pulse){
+  const ay=lvY(r),right=r%2===0,b=band(r),L=[],put=(gx,gy,gz,m,lit)=>L.push(right?[gx,gy,gz,m,lit]:[gy,gx,gz,m,lit]);
+  const rid='R'+r,sR=J.st[rid],lR=sR==='work'||ready(rid),sS=roomState(r),wid=roomId(r),lS=sS==='work'||ready(wid);
+  const ex=s=>s==='done'||s==='err';
+  for(let gx=1;gx<=3;gx++)for(let gy=0;gy<=1;gy++){if(ex(sR))put(gx,gy,0,sR==='err'?'red':right?'railx':'raily');else{put(gx,gy,0,'rock');put(gx,gy,1,lR?'ore':'rock',lR);}}
+  for(let gx=4;gx<=6;gx++){put(gx,-2,0,'rock');put(gx,-2,1,'rock');}
+  for(let gx=4;gx<=6;gx++)for(let gy=-1;gy<=1;gy++){if(ex(sS))put(gx,gy,0,sS==='err'?'red':'floor');else{put(gx,gy,0,'rock');put(gx,gy,1,lS?'ore':'rock',lS);}}
+  drawCubes(L,b,ay,pulse);
+  const X=(gx,gy)=>(right?gx-gy:gy-gx)*8,Y=(gx,gy,gz)=>ay+(gx+gy)*4-gz*8+4;
+  if(ex(sS)){const v=TR.W[r];[[4,0],[5,-1],[5,1],[6,0]].forEach(([gx,gy],k)=>gem(X(gx,gy)-1,Y(gx,gy,0)-5,((v>>>(24-8*k))&255)*360/256,sS==='err'));}
+  if(sR==='done')lantern(X(3,1),Y(3,1,0),t);
+  const wR=who(rid),wS=r>=16?who(wid):null;
+  if(wR&&sR!=='done')worker(X(2,.5)+(right?-3:3),Y(2,.5,ex(sR)?0:1),wR,true,t,wR.prog);
+  if(wS&&sS!=='done')worker(X(5,0),Y(5,0,ex(sS)?0:1),wS,true,t,wS.prog);
+  const cR=coordOf(rid),cS=r>=16?coordOf(wid):null;
+  if(cR&&cR!=='ceo'&&sR!=='done')boss(X(1,1),Y(1,1,ex(sR)?0:1),cR,!depsDone(rid),t);
+  if(cS==='fore'&&sS!=='done')boss(X(6,1),Y(6,1,ex(sS)?0:1),cS,!depsDone(wid),t);
+  if(sel===rid&&!wR&&sR!=='done')avatar(X(2,.5)+(right?4:-4),Y(2,.5,ex(sR)?0:1),t,!right);
+  if(sel===wid&&r>=16&&!wS&&sS!=='done')avatar(X(5,0),Y(5,0,ex(sS)?0:1),t,!right);
+}
+function drawSurface(t,pulse){
+  const ay=SURF,L=[],lP=J.st.P==='work'||ready('P');
+  ic.drawImage(holeS(),-8,ay);
+  for(let gx=-2;gx<=2;gx++)for(let gy=-2;gy<=2;gy++){if(!gx&&!gy)continue;L.push([gx,gy,0,'grass',lP&&Math.abs(gx)+Math.abs(gy)===1]);}
+  for(const [tx,ty] of[[-2,2],[2,-2]])L.push([tx,ty,1,'wood'],[tx,ty,2,'wood'],[tx,ty,3,'leaf'],[tx,ty,4,'leaf'],[tx-1,ty,3,'leaf'],[tx,ty-1,3,'leaf'],[tx+1,ty,3,'leaf'],[tx,ty+1,3,'leaf']);
+  drawCubes(L,0,ay,pulse);
+  const c=hsl(PAL.dh,40,32),d=hsl(PAL.dh,40,20);
+  pline(-11,ay+4,-3,ay-30,c);pline(-10,ay+4,-2,ay-30,d);pline(11,ay+4,3,ay-30,c);pline(10,ay+4,2,ay-30,d);
+  pline(-8,ay-8,8,ay-8,c);pline(-6,ay-18,6,ay-18,c);pline(-8,ay-8,5,ay-18,d);
+  const cy=ay-34,ang=J.st.P==='done'?t/350:0;ic.fillStyle='#a3a9b3';for(let a=0;a<28;a++){const A=a/28*Math.PI*2;ic.fillRect(Math.round(Math.cos(A)*5),Math.round(cy+Math.sin(A)*5),1,1);}
+  for(let k=0;k<3;k++){const A=ang+k*Math.PI/3;pline(-Math.cos(A)*4,cy-Math.sin(A)*4,Math.cos(A)*4,cy+Math.sin(A)*4,'#6f7684');}
+  if(J.done&&liftT<0)chest(10,ay-2);
+  if(ST.ceo&&J.mine==='own')boss(22,ay+14,'ceo',!ST.ceoOn,t);
+  const w=who('P');if(w&&J.st.P!=='done')worker(-18,ay+10,w,true,t,w.prog);
+  else if(sel==='P'&&J.st.P!=='done')avatar(-18,ay+10,t,false);
+}
+function drawVault(t,pulse){
+  const ay=VAULT,L=[],sF=J.st.F,lF=sF==='work'||ready('F');
+  for(let g=-1;g<=2;g++)L.push([g,-2,0,'rock'],[g,-2,1,'rock'],[-2,g,0,'rock'],[-2,g,1,'rock']);
+  for(let gx=-1;gx<=2;gx++)for(let gy=-1;gy<=2;gy++){if(!gx&&!gy)continue;L.push([gx,gy,0,'floor',lF]);}
+  ic.drawImage(holeS(),-8,ay);drawCubes(L,3,ay,pulse);
+  if(sF!=='done')chest(3,ay+10);
+  const w=who('F');if(w&&sF!=='done')worker(-14,ay+18,w,true,t,w.prog);
+  else if(sel==='F'&&sF!=='done')avatar(-14,ay+18,t,false);
+}
+const artW=()=>cssW/zoom,artH=()=>cssH/zoom;
+const clampY=y=>Math.max(SKY_TOP,Math.min(WORLD_H-artH(),y));
+const clampX=x=>{const m=Math.max(0,82-artW()/2);return Math.max(-m,Math.min(m,x));};
+function focusOn(id){const e=entOf(id);if(!e)return;camT={x:zoomIdx===2?e.c[0]:0,y:e.c[1]-artH()/2};}
+function drawIso(t){
+  if(!PAL||!cssW)return;
+  const s=zoom*dpr,aW=artW(),aH=artH(),pulse=.22+.2*Math.sin(t/260);
+  ic.setTransform(1,0,0,1,0,0);ic.clearRect(0,0,iv.width,iv.height);ic.imageSmoothingEnabled=false;
+  ic.setTransform(s,0,0,s,Math.round((cssW/2-camX*zoom)*dpr),Math.round(-camY*s));
+  const x0=camX-aW/2-24,x1=camX+aW/2+24,y0=camY-16,y1=camY+aH+16,T=PAL.tod;
+  if(y0<SURF+12){const g=ic.createLinearGradient(0,SKY_TOP,0,SURF+12);g.addColorStop(0,T==='day'?'#5ea6e0':T==='dusk'?'#3d3a78':'#070b22');g.addColorStop(1,T==='day'?'#cdeaf8':T==='dusk'?'#f2a06a':'#1f2a58');
+    ic.fillStyle=g;ic.fillRect(x0,y0,x1-x0,SURF+12-y0);
+    ic.fillStyle=T==='night'?'#e8ecf5':T==='dusk'?'#ffd38a':'#fff3b0';ic.fillRect(46,-52,9,9);
+    for(const c of CLOUDS){const x=((c.x+t/1000*c.sp+260)%520)-260;ic.fillStyle=T==='night'?'rgba(200,210,240,.16)':'rgba(255,255,255,.85)';for(const q of c.b)ic.fillRect(Math.round(x+q[0]),Math.round(c.y+q[1]),q[2],q[3]);}}
+  for(let b=0;b<4;b++){const ya=b?lvY(16*b)-30:SURF+12,yb=b<3?lvY(16*(b+1))-30:WORLD_H+400;if(yb<y0||ya>y1)continue;const [h,sat]=PAL.bands[b];
+    ic.fillStyle=hsl(h,sat+6,15-b*2);ic.fillRect(x0,Math.max(ya,y0),x1-x0,Math.min(yb,y1)-Math.max(ya,y0));}
+  const ey=Math.max(SURF+12,y0);if(y1>ey){ic.fillStyle=NOISEP;ic.fillRect(x0,ey,x1-x0,y1-ey);}
+  // Schacht mit Förderkorb
+  const sy0=Math.max(SURF+6,y0),sy1=Math.min(VAULT+8,y1);
+  if(sy1>sy0){ic.fillStyle='#0a0806';ic.fillRect(-5,sy0,10,sy1-sy0);ic.fillStyle=hsl(PAL.dh,40,26);ic.fillRect(-6,sy0,1,sy1-sy0);ic.fillRect(5,sy0,1,sy1-sy0);
+    for(let y=Math.ceil(sy0/14)*14;y<sy1;y+=14)ic.fillRect(-6,y,12,1);}
+  let k=0;while(k<64&&J.st['R'+k]==='done')k++;const cageY=k?lvY(k-1)+10:SURF+8;
+  ic.fillStyle='#cfc7b8';ic.fillRect(0,SURF-29,1,Math.max(0,cageY-(SURF-29)));
+  ic.fillStyle=hsl(PAL.dh,45,36);ic.fillRect(-4,cageY,8,7);ic.fillStyle='#0a0806';ic.fillRect(-3,cageY+2,6,4);ic.fillStyle=hsl(PAL.dh,45,46);ic.fillRect(-2,cageY+2,1,4);ic.fillRect(1,cageY+2,1,4);
+  if(SURF+40>y0&&SURF-60<y1)drawSurface(t,pulse);
+  for(let r=0;r<64;r++){const ay=lvY(r);if(ay+56<y0||ay-24>y1)continue;drawLevel(r,t,pulse);}
+  if(VAULT+50>y0&&VAULT-30<y1)drawVault(t,pulse);
+  // Schatz fährt nach oben
+  if(liftT>0){const p=Math.min(1,(performance.now()-liftT)/2600),e=p<.5?2*p*p:1-(-2*p+2)**2/2,cy=VAULT+6-(VAULT+6-(SURF-6))*e;chest(-5,Math.round(cy));
+    camT={x:0,y:cy-aH*.55};if(p>=1){liftT=-1;for(let i=0;i<46;i++)parts.push({x:10,y:SURF-4,vx:(Math.random()-.5)*70,vy:-30-Math.random()*80,life:1.5,col:Math.random()<.5?'#f2c14e':'#ffe28a'});chime();}}
+  const dt=1/60;parts=parts.filter(p=>(p.life-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=110*dt;ic.globalAlpha=Math.min(1,p.life);ic.fillStyle=p.col;ic.fillRect(Math.round(p.x),Math.round(p.y),2,2);}ic.globalAlpha=1;
+  overlay(y0,y1);
+}
+// Beschriftung, Auswahl und Abhängigkeiten in Bildschirmpixeln (scharf lesbar)
+const SC={done:'#7cc449',err:'#e2563f',work:'#c9b48a',ready:'#f2c14e',todo:'#6a5a4a'};
+function overlay(y0,y1){
+  ic.setTransform(dpr,0,0,dpr,0,0);
+  const C=(ax,ay)=>[(ax-camX)*zoom+cssW/2,(ay-camY)*zoom];
+  const stOf=id=>{const s=J.st[id];return s==='todo'&&ready(id)?'ready':s;};
+  const plate=(txt,ax,ay,state,align)=>{const [x,y]=C(ax,ay);if(y<-20||y>cssH+20)return;ic.font='600 12px Inter,system-ui,sans-serif';
+    const t=(state==='done'?'✓ ':state==='err'?'! ':'')+txt,w=ic.measureText(t).width+12,h=19,X=align==='r'?x-w:align==='c'?x-w/2:x;
+    ic.fillStyle='rgba(18,14,11,.86)';ic.fillRect(X,y-h/2,w,h);ic.strokeStyle=SC[state]||SC.todo;ic.lineWidth=1.5;ic.strokeRect(X+.75,y-h/2+.75,w-1.5,h-1.5);
+    ic.fillStyle=state==='err'?'#ffb0a4':'#fff';ic.textBaseline='middle';ic.fillText(t,X+6,y+.5);};
+  // Abhängigkeiten der Auswahl
+  const roomC=j=>[(j%2===0?40:-40),lvY(j)+20],galC=r=>[(r%2===0?12:-12),lvY(r)+12];
+  let deps=[],tgt=null;
+  if(sel&&sel[0]==='S'){const i=idx(sel);tgt=roomC(i);deps=[[i-2,'σ1 von W'+(i-2)],[i-7,'+ W'+(i-7)],[i-15,'σ0 von W'+(i-15)],[i-16,'+ W'+(i-16)]].map(([j,l])=>({p:roomC(j),l,ok:j<16?J.st.P==='done':J.st['S'+j]==='done'}));}
+  else if(sel&&sel[0]==='R'){const r=idx(sel);tgt=galC(r);deps=[{p:roomC(r),l:'W'+r,ok:r<16?J.st.P==='done':J.st['S'+r]==='done'}];if(r>0)deps.push({p:galC(r-1),l:'a–h aus Ebene '+(r-1),ok:J.st['R'+(r-1)]==='done'});}
+  if(tgt){const [tx,ty]=C(...tgt);
+    for(const d of deps){const [sx,sy]=C(...d.p),side=tgt[0]>=0?1:-1,cx=(sx+tx)/2+side*Math.min(140,30+Math.abs(sy-ty)*.15)*(Math.sign(d.p[0])===side?1:.4);
+      ic.strokeStyle=d.ok?'#5fd4c4':'#e2563f';ic.lineWidth=2.5;ic.setLineDash(d.ok?[]:[6,5]);ic.beginPath();ic.moveTo(sx,sy);ic.quadraticCurveTo(cx,(sy+ty)/2,tx,ty);ic.stroke();ic.setLineDash([]);
+      ic.fillStyle=ic.strokeStyle;ic.beginPath();ic.arc(sx,sy,4,0,7);ic.fill();
+      if(sy>-10&&sy<cssH+10){ic.font='700 12px Inter,sans-serif';const w=ic.measureText(d.l).width+10;ic.fillStyle='rgba(10,8,6,.9)';ic.fillRect(sx-w/2,sy+7,w,17);ic.fillStyle=d.ok?'#9ff0e4':'#ffb0a4';ic.textBaseline='middle';ic.fillText(d.l,sx-w/2+5,sy+16);}}}
+  // Auswahlrahmen
+  const se=sel&&entOf(sel);if(se){const [a,b]=C(se.box[0],se.box[1]),[c,d]=C(se.box[2],se.box[3]);ic.strokeStyle='#fff';ic.lineWidth=2;ic.setLineDash([5,4]);ic.strokeRect(a,b,c-a,d-b);ic.setLineDash([]);}
+  const dense=DY*zoom<80;
+  for(let r=0;r<64;r++){const ay=lvY(r);if(ay+60<y0||ay-30>y1)continue;const right=r%2===0;
+    if(dense){if(r%4===0||sel==='R'+r||sel==='S'+r)plate(String(r),right?-74:74,ay+12,'todo',right?'r':'l');continue;}
+    const mine=x=>J.mine==='foreign'&&J.assign.includes(x)?'★ ':'';
+    plate(mine('R'+r)+'Ebene '+r+ctag('R'+r),right?-10:10,ay+8,stOf('R'+r),right?'r':'l');
+    plate(mine('S'+r)+'W'+r+(r>=16?ctag('S'+r):''),right?44:-44,ay-1,r<16?(J.st.P==='done'?'done':'todo'):stOf('S'+r),'c');}
+  if(SURF-60<y1)plate('Mineneingang · Polsterung',0,SURF-48,stOf('P'),'c');
+  if(VAULT>y0-60)plate('Schatzkammer · Abschluss',0,VAULT-20,stOf('F'),'c');
+}
+function resize(){const r=iv.getBoundingClientRect();if(!r.width||!r.height)return;dpr=Math.min(3,window.devicePixelRatio||1);cssW=r.width;cssH=r.height;iv.width=Math.round(cssW*dpr);iv.height=Math.round(cssH*dpr);
+  const fit=Math.min(cssW/170,cssH/(DY*6.5))*[.55,1,1.7][zoomIdx];zoom=Math.max(1,Math.round(fit*dpr))/dpr;if(NOISE)NOISEP=ic.createPattern(NOISE,'repeat');camY=clampY(camY);camX=clampX(camX);}
+new ResizeObserver(resize).observe(iv);
+// Ziehen, Rad, Antippen
+let drag=null;
+iv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:false};try{iv.setPointerCapture(e.pointerId);}catch(_){}});
+iv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(drag.moved){camY=clampY(drag.cy-dy/zoom);camX=clampX(drag.cx-dx/zoom);camT=null;}});
+iv.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved)return;const r=iv.getBoundingClientRect(),ax=(e.clientX-r.left-cssW/2)/zoom+camX,ay=(e.clientY-r.top)/zoom+camY,h=hit(ax,ay);
+  if(!h)return;const id=h.id;if(sel===id&&canOpen(id))openTask(id);else{sel=id;dirty=true;}});
+iv.addEventListener('pointercancel',()=>{drag=null;});
+iv.addEventListener('wheel',e=>{e.preventDefault();camY=clampY(camY+e.deltaY/zoom);camT=null;},{passive:false});
+// Tiefenanzeige
+const gauge=$('gauge');
+function renderGauge(){
+  const pc=y=>(y/WORLD_H*100).toFixed(2)+'%',h=(DY*.8/WORLD_H*100).toFixed(2)+'%',cl=id=>{const s=J.st[id];return(s==='done'?'dn':s==='err'?'er':s==='work'?'wk':ready(id)?'rd':'')+(sel===id?' sel':'');};
+  let g=`<span class="c f ${cl('P')}" data-id="P" style="top:${pc(SURF-24)};height:${h}" title="Mineneingang"></span>`;
+  for(let r=0;r<64;r++){const y=pc(lvY(r));g+=`<span class="c a ${r<16?(J.st.P==='done'?'dn':''):cl('S'+r)}" data-id="${roomId(r)}" style="top:${y};height:${h}" title="Raum W${r}"></span><span class="c b ${cl('R'+r)}" data-id="R${r}" style="top:${y};height:${h}" title="Ebene ${r}"></span>`;}
+  g+=`<span class="c f ${cl('F')}" data-id="F" style="top:${pc(VAULT)};height:${h}" title="Schatzkammer"></span><span class="gv" id="gv"></span>`;gauge.innerHTML=g;
+}
+let gd=null;
+const gScroll=e=>{const r=gauge.getBoundingClientRect();camY=clampY((e.clientY-r.top)/r.height*WORLD_H-artH()/2);camT=null;};
+gauge.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-id]');gd={y:e.clientY,id:c?c.dataset.id:null,moved:false};try{gauge.setPointerCapture(e.pointerId);}catch(_){}gScroll(e);});
+gauge.addEventListener('pointermove',e=>{if(!gd)return;if(Math.abs(e.clientY-gd.y)>5)gd.moved=true;gScroll(e);});
+gauge.addEventListener('pointerup',()=>{if(gd&&!gd.moved&&gd.id){sel=gd.id;dirty=true;focusOn(gd.id);}gd=null;});
+function updGauge(){const v=$('gv');if(v){v.style.top=(Math.max(0,camY)/WORLD_H*100).toFixed(2)+'%';v.style.height=(artH()/WORLD_H*100).toFixed(2)+'%';}}
+
+
+
+// Münze (prozedural, mit Bitcoin-Zeichen)
+const COIN=(()=>{const c=document.createElement('canvas');c.width=c.height=12;const g=c.getContext('2d');
+  for(let y=0;y<12;y++)for(let x=0;x<12;x++){const d=Math.hypot(x-5.5,y-5.5);if(d>5.9)continue;g.fillStyle=d>4.8?'#8a5a12':(x+y<9?'#ffe27a':'#f2b33a');g.fillRect(x,y,1,1);}
+  const B=[".B.B.","BBBB.","B...B","BBBB.","B...B","BBBB.",".B.B."];g.fillStyle='#7a4a0c';B.forEach((r,y)=>{for(let x=0;x<5;x++)if(r[x]==='B')g.fillRect(4+x,2+y,1,1);});
+  return c.toDataURL();})();
+const coin=(s='')=>`<img class="coin ${s}" src="${COIN}" alt="Hashcoins">`;
+
+// ---------- Anzeige ----------
+function setH(el,h){if(el._h===h)return false;el.innerHTML=h;el._h=h;return true;}
+function renderHud(){
+  const dn=TASKS.filter(t=>J.st[t]==='done').length,own=J.mine==='own';
+  setH($('hud'),`<div class="coins">${coin()}<span class="v">${NF.format(ST.coins)}</span><span class="k">Hashcoins</span></div>
+  <div><span class="k">Mine</span><span class="v">${own?'Deine eigene':'Grube Glückauf (fremd)'}</span></div>
+  <div><span class="k">Hash Nr.</span><span class="v">${J.nonce}</span></div>
+  <div><span class="k">Erledigt</span><span class="v">${dn} / ${TASKS.length}</span></div>`+
+  (ST.owned?`<button id="bSwitch">${own?'Zur fremden Mine':'Zur eigenen Mine'}</button>`:''));
+  const b=$('bSwitch');if(b)b.onclick=()=>{ST.mine=own?'foreign':'own';activate();save();};
+}
+function cellHtml(id){const s=J.st[id];let c=s==='done'?'dn':s==='err'?'er':s==='work'?'wk':ready(id)?'rd':'';if(id===sel)c+=' sel';
+  const lab=id==='P'?'P':id==='F'?'F':idx(id),mine=J.mine==='foreign'&&J.assign.includes(id),co=coordOf(id)&&s!=='done';
+  return `<button class="cell ${c}" data-id="${id}" aria-label="${tName(id)}">${mine?'★':''}${lab}${co?'<i class="wkr"></i>':''}${s==='work'?'<span class="pg" style="width:60%"></span>':''}</button>`;}
+function renderBoard(){
+  const sec=(t,ids,note)=>`<div class="bsec"><div class="bt"><b>${t}</b><span>${note}</span></div><div class="cells">${ids.map(cellHtml).join('')}</div></div>`;
+  const S=TASKS.filter(t=>t[0]==='S'),R=TASKS.filter(t=>t[0]==='R'),cnt=a=>a.filter(t=>J.st[t]==='done').length;
+  $('board').innerHTML=sec('Mineneingang · Polsterung',['P'],J.st.P==='done'?'fertig':'Start')+sec('Räume · Nachrichtenplan',S,`${cnt(S)} von 48`)+sec('Ebenen · Runden',R,`${cnt(R)} von 64`)+sec('Schatzkammer · Abschluss',['F'],J.st.F==='done'?'fertig':'am Ende');
+}
+const vrow=(k,v)=>`<dt>${k}</dt><dd${v==null?' class="na"':''}>${v==null?'noch offen':hx(v)}</dd>`;
+const knownW=j=>J.st[wId(j)]==='done';
+const COORDN={fore:'Vorarbeiter',lvl:'Ebenenmeister',ceo:'Minen-CEO'};
+const ctag=id=>{const c=coordOf(id);return c&&c!=='ceo'&&J.st[id]!=='done'?(c==='fore'?' · Vorarbeiter':' · Meister'):'';};
+function taskInfo(id){
+  const s=J.st[id],i=idx(id),T=TR;let form='',vals='';
+  if(id==='P'){form='Nachricht + 1-Bit + Nullen + Länge → 16 Wörter W0–W15';vals=`<dt>Nachricht</dt><dd>${esc(J.msg)}</dd><dt>Länge</dt><dd>${T.L} Byte = ${T.L*8} Bit</dd>`+(s==='done'?vrow('W0',T.W[0])+vrow('W15',T.W[15]):'');}
+  else if(id==='F'){form='H = H0…H7 + a…h (je modulo 2<sup>32</sup>)';vals=s==='done'?`<dt>Hash</dt><dd>${T.hex.slice(0,16)}…</dd>`:'<dt>Register</dt><dd class="na">nach Ebene 63</dd>';}
+  else if(id[0]==='S'){form=`W${i} = σ1(W${i-2}) + W${i-7} + σ0(W${i-15}) + W${i-16}`;vals=[i-2,i-7,i-15,i-16].map(j=>vrow('W'+j,knownW(j)?T.W[j]:null)).join('')+(s==='done'?vrow('σ0',T.s0[i])+vrow('σ1',T.s1[i])+vrow('W'+i,T.W[i]):'');}
+  else{form=`T1 = h + Σ1(e) + Ch(e,f,g) + K${i} + W${i} · T2 = Σ0(a) + Maj(a,b,c)`;const prev=i===0?J.st.P==='done':J.st['R'+(i-1)]==='done';
+    vals=(prev?'abcdefgh'.split('').map((n,k)=>vrow(n,T.st[i][k])).join(''):'<dt>Register a–h</dt><dd class="na">nach Ebene '+(i-1)+'</dd>')+vrow('W'+i,knownW(i)?T.W[i]:null)+vrow('K'+i,Ku[i])+
+      (s==='done'?vrow('Σ1',T.S1[i])+vrow('Ch',T.CH[i])+vrow('Σ0',T.S0[i])+vrow('Maj',T.MJ[i])+vrow('neues a',T.st[i+1][0])+vrow('neues e',T.st[i+1][4]):'');}
+  return {form,vals};
+}
+function actionsFor(id){
+  const s=J.st[id],r=RUN[id],a=[];if(s==='done'||J.done)return a;
+  if(J.mine==='foreign'){if(J.assign.includes(id)&&depsDone(id))a.push(['go','open','Selbst lösen']);return a;}
+  if(depsDone(id))a.push([s==='err'?'warn':'go','open',s==='err'?'Fehler suchen':r&&nDone(r)>0?'Werkbank öffnen (weiter)':'Werkbank öffnen']);
+  if((id==='P'||id==='F')&&!coordOf(id)&&depsDone(id)&&s==='todo'){const t=id==='P'?'pad':'lift';if(r&&allDone(r))a.push(['go','quick','Abschließen']);else if(hasSpec(t))a.push(['buy','quick',id==='P'?'Polsterer beauftragen':'Schatzheber einsetzen']);}
+  if(id[0]==='S'&&!coordOf(id)&&ST.fore>0)a.push(['buy','fore',`Vorarbeiter beauftragen (${foreFree()} frei)`,foreFree()<1]);
+  if(id[0]==='R'&&!coordOf(id)&&ST.lvl>0)a.push(['buy','lvl',`Ebenenmeister beauftragen (${lvlFree()} frei)`,lvlFree()<1]);
+  return a;
+}
+function doAction(id,k){if(k==='open')openTask(id);else if(k==='quick'){const r=getRun(id);if(allDone(r))completeTask(id);else commission(id,0);}else if(k==='fore')assignFore(id);else if(k==='lvl')assignLvl(idx(id));}
+function renderPanel(){
+  const p=$('panel');
+  if(J.done){const r=J.reward,hb=TR.hex.match(/.{8}/g).join(' '),zs=Math.floor(r.lz/4);
+    setH(p,`<div class="result"><h2>${J.mine==='own'?'Deine Mine hat einen Hash gefördert!':'Der Hash der Grube ist fertig!'}</h2><p class="st">SHA-256 von „${esc(J.msg)}“</p></div>
+    <div class="hashbox"><span class="z">${hb.slice(0,zs+Math.floor(zs/8))}</span>${hb.slice(zs+Math.floor(zs/8))}</div><p class="st" id="wcRes">Vergleiche mit der SHA-256-Funktion des Browsers …</p>
+    <dl class="rew">${r.lines.map(l=>`<dt>${l[0]}</dt><dd>${l[1]} ${coin('s')}</dd>`).join('')}<dt><b>Zusammen</b></dt><dd>${r.total} ${coin('s')}</dd></dl>
+    <p class="st">${J.mine==='foreign'?(ST.owned?'Du kannst weiter hier arbeiten oder in deine eigene Mine wechseln.':'Spare für die eigene Mine: Dort gehört dir der ganze Schatz.'):ST.ceo&&ST.ceoOn?'Dein CEO startet gleich den nächsten Hash.':'Jedes führende Null-Bit ist doppelt so selten wie das vorige – darum zahlt die Tiefe extra.'}</p>
+    <div class="row"><button class="go" id="bNewJob">${J.mine==='own'?'Nächster Hash':'Nächster Hash der Grube'}</button></div>`);
+    $('bNewJob').onclick=()=>newJob(J.mine);
+    if(p._dig!==J.msg&&crypto.subtle&&(p._dig=J.msg))crypto.subtle.digest('SHA-256',te.encode(J.msg)).then(b=>{const h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');const el=$('wcRes');if(el)el.innerHTML=h===TR.hex?'<span class="ok">✓ Identisch mit der eingebauten SHA-256 des Browsers.</span>':'<span class="bad">✗ Weicht ab.</span>';}).catch(()=>{});
+    return;}
+  if(J.mine==='foreign'&&!J.mode){const ok=sel&&(sel[0]==='S'||sel[0]==='R');
+    setH(p,`<h2>Grube Glückauf sucht Hilfe</h2><p class="st">Noch hast du keine eigene Mine. Hier rechnet eine fremde Mannschaft einen Hash – du arbeitest mit und wirst bezahlt.</p>
+    <div class="offer"><b>Schicht</b><p>3 Räume in 3 Ebenen von Hand rechnen. Lohn: Anteil am Schatz, 40 Hashcoins + 3 je führendem Null-Bit.</p><div class="row"><button class="go" id="bShift">Schicht übernehmen</button></div></div>
+    <div class="offer"><b>Einzelauftrag</b><p>Ein einzelner Raum oder eine Ebene. Lohn: 6 Hashcoins. ${ok?`Ausgewählt: <b>${tName(sel)}</b>`:'Tippe zuerst in der Mine einen Raum oder eine Ebene an.'}</p><div class="row"><button id="bSingle" ${ok?'':'disabled'}>Als Einzelauftrag annehmen</button></div></div>`);
+    $('bShift').onclick=takeShift;$('bSingle').onclick=()=>takeSingle(sel);return;}
+  if(!sel){setH(p,'<h2>Wähle eine Aufgabe</h2><p class="st">Tippe eine Ebene, einen Raum, den Eingang oder die Schatzkammer an.</p>');return;}
+  const id=sel,s=J.st[id],r=RUN[id],{form,vals}=taskInfo(id);
+  let status=s==='done'?'<span class="ok">Erledigt.</span>':s==='err'?'<span class="bad">Fehler eines Spezialisten – muss korrigiert werden.</span>':s==='work'?'Wird gerade bearbeitet …':depsDone(id)?'Bereit.':'Wartet auf: '+deps(id).filter(d=>J.st[d]!=='done').map(tName).join(', ')+'.';
+  if(r&&s!=='done')status+=` Fortschritt: ${nDone(r)} von ${r.steps.length} Schritten.`;
+  let extra='';
+  if(J.mine==='foreign')extra=J.assign.includes(id)?'<div class="hand">★ Dein Auftrag – löse ihn selbst in der Werkbank.</div>':'<div class="hand">Das erledigt die Mannschaft der Grube Glückauf.</div>';
+  else if(r&&r.coord&&s!=='done')extra=`<div class="worker">Koordiniert von: <b>${COORDN[r.coord]}</b>${r.wait?`<br><span class="bad">Wartet auf dich: Kein ${SPEC[r.wait]?SPEC[r.wait].n:'Schatzheber'} angestellt – öffne die Werkbank und löse den Schritt selbst.</span>`:''}</div>`;
+  const acts=actionsFor(id);
+  setH(p,`<h2>${tName(id)}</h2><p class="st">${status}</p><div class="formula">${form}</div><dl class="vals">${vals}</dl>${extra}${acts.length?`<div class="row">${acts.map((a,k)=>`<button class="${a[0]}" data-a="${a[1]}" ${a[3]?'disabled':''}>${a[2]}</button>`).join('')}</div>`:''}`);
+}
+$('panel').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&sel)doAction(sel,b.dataset.a);});
+function renderQuick(){
+  const q=$('qbar');
+  if(J.done){setH(q,`<span><b>Hash fertig!</b> Der Schatz ist oben am Mineneingang.</span><button class="go" id="qNew">${J.mine==='own'?'Nächster Hash':'Nächster Hash der Grube'}</button>`);$('qNew').onclick=()=>newJob(J.mine);return;}
+  if(J.mine==='foreign'&&!J.mode){const ok=sel&&(sel[0]==='S'||sel[0]==='R');setH(q,`<span>${ok?`Ausgewählt: <b>${tName(sel)}</b>`:'Für einen Einzelauftrag erst einen Raum oder eine Ebene antippen.'}</span><button id="qSingle" ${ok?'':'disabled'}>Als Einzelauftrag annehmen</button><button class="go" id="qShift">Schicht übernehmen</button>`);$('qShift').onclick=takeShift;$('qSingle').onclick=()=>takeSingle(sel);return;}
+  if(!sel){setH(q,'<span>Tippe eine Ebene, einen Raum, den Eingang oder die Schatzkammer an.</span>');return;}
+  const s=J.st[sel],stt=s==='done'?'erledigt':s==='err'?'<span class="bad">Fehler!</span>':s==='work'?'wird bearbeitet …':depsDone(sel)?'bereit':'wartet auf Vorgänger',a=actionsFor(sel)[0];
+  setH(q,`<span>${J.mine==='foreign'&&J.assign.includes(sel)?'★ ':''}<b>${tName(sel)}</b> · ${stt}</span>${a?`<button class="${a[0]}" data-q="${a[1]}" ${a[3]?'disabled':''}>${a[2]}</button>`:''}`);
+}
+function renderOvl(){
+  const o=$('ovl');if(!o)return;const id=J.done?null:sel,acts=id?actionsFor(id):[],has=k=>acts.find(a=>a[1]===k),on=k=>{const a=has(k);return a&&!a[3];};let b=[];
+  if(J.done)b=[['new','Nächster Hash',true]];
+  else if(J.mine==='foreign'){if(!J.mode){const ok=id&&(id[0]==='S'||id[0]==='R');b=[['single','Einzelauftrag',ok],['shift','Schicht',true]];}else b=[['open','Selbst lösen',on('open')]];}
+  else{const s=id&&J.st[id];b=[['open',s==='err'?'Fehler!':'Werkbank',on('open'),s==='err'?'suchen':'öffnen'],['fore','Vorarbeiter',on('fore'),`${Math.max(0,foreFree())} frei`],['lvl','Meister',on('lvl'),`${Math.max(0,lvlFree())} frei`],['quick',id==='F'?'Schatzheber':'Polsterer',on('quick'),'einsetzen']];}
+  setH(o,b.map(x=>`<button data-o="${x[0]}" ${x[2]?'':'disabled'}>${x[1]}${x[3]?`<small>${x[3]}</small>`:''}</button>`).join(''));
+}
+$('ovl').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;const k=b.dataset.o;
+  if(k==='new')newJob(J.mine);else if(k==='shift')takeShift();else if(k==='single')takeSingle(sel);else if(sel)doAction(sel,k);});
+$('qbar').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b&&sel)doAction(sel,b.dataset.q);});
+
+// Team & Firma
+const SN1=['Gre','Bol','Fri','Han','Lis','Ot','Mar','Ru','Wal','Jo','Ka','Ber','Ed','Il','Kon','Mi','Sef','Ur','Al','Thea'],SN2=['te','ko','da','si','na','li','bert','gund','mo','rek','ja','lan','wig','ra'];
+const wName=()=>SN1[(Math.random()*SN1.length)|0]+SN2[(Math.random()*SN2.length)|0];
+const PRICE={spec:t=>Math.ceil(5*Math.pow(1.1,ST.spec.filter(p=>p.t===t).length)),fore:()=>Math.ceil(15*Math.pow(1.1,ST.fore)),lvl:()=>Math.ceil(30*Math.pow(1.1,ST.lvl)),lift:()=>10,ceo:()=>1000,up:sp=>Math.ceil(5*Math.pow(1.5,sp.lv)),found:()=>100};
+function pay(n){if(ST.coins<n)return false;ST.coins-=n;dirty=true;save();return true;}
+function hireSpec(t){if(!ST.owned||!pay(PRICE.spec(t)))return;const sp={id:'s'+(++ST.sid),t,name:wName(),xp:0,lv:0,hue:(Math.random()*360)|0};ST.spec.push(sp);toast(`${sp.name} ist jetzt dein ${SPEC[t].n} (${SPEC[t].c}).`);}
+function ceoMissing(){const m=Object.keys(SPEC).filter(t=>!ST.spec.some(p=>p.t===t)).map(t=>SPEC[t].n);if(!ST.lift)m.push('Schatzheber');return m;}
+function renderTeam(){
+  const el=$('team');
+  if(!ST.owned){setH(el,`<div class="offer"><b>Eigene Mine gründen · 100 ${coin('s')}</b><p>Dort gehört dir der ganze Schatz (150 Hashcoins + 10 je Null-Bit). Aber: Jeder Schritt jedes Raums und jeder Ebene muss gerechnet werden – von dir oder von Leuten, die du anstellst. In der fremden Mine kannst du kein Personal anstellen.</p>
+    <div class="row"><button class="go" data-found="1" ${ST.coins<100?'disabled':''}>Mine gründen</button></div></div>`);return;}
+  const byT=t=>ST.spec.filter(p=>p.t===t);
+  let h='<h3>Spezialisten</h3><p class="hint">Jeder übernimmt eine Komponente komplett, Teilschritt für Teilschritt. Du beauftragst sie in der Werkbank. Mehrere desselben Typs arbeiten parallel. Jeder weitere desselben Typs kostet 10 % mehr, jede Tempostufe 50 % mehr.</p><div class="team">';
+  for(const t in SPEC){const ws=byT(t),pr=PRICE.spec(t);
+    h+=`<div class="trow"><span class="tn">${SPEC[t].n} <span class="hint">· ${SPEC[t].c}</span></span><button class="buy" data-hs="${t}" ${ST.coins<pr?'disabled':''}>+1 · ${NF.format(pr)} ${coin('s')}</button>`+
+    (ws.length?`<span class="tm">${ws.map(sp=>`<span class="wkline"><b>${esc(sp.name)}</b> <span>${sp.lv>=MAXLV?'0,03':NF1.format(ivl(sp)*DEVSPD/1000)} s/Teilschritt · <span data-q="${sp.id}"></span> % fehlerfrei · <span data-busy="${sp.id}"></span></span> ${sp.lv<MAXLV?`<button class="mini" data-up="${sp.id}" ${ST.coins<PRICE.up(sp)?'disabled':''}>schneller · ${NF.format(PRICE.up(sp))}</button>`:'· Höchsttempo'}</span>`).join('')}</span>`:'<span class="tm">noch niemand</span>')+`</div>`;}
+  h+='</div><h3>Koordination</h3><div class="team">';
+  const row=(n,d,k,pr,owned,extra='')=>`<div class="trow"><span class="tn">${n}</span><button class="buy" data-hc="${k}" ${owned||ST.coins<pr?'disabled':''}>${owned?'vorhanden':`${k==='fore'||k==='lvl'?'+1 · ':''}${NF.format(pr)} ${coin('s')}`}</button><span class="tm">${d}${extra}</span></div>`;
+  h+=row(`Vorarbeiter: ${ST.fore}`,'Bearbeitet einen ganzen Raum selbstständig: beauftragt die Spezialisten Schritt für Schritt. Du beauftragst ihn je Raum.','fore',PRICE.fore(),false);
+  h+=row(`Ebenenmeister: ${ST.lvl}`,'Koordiniert eine ganze Ebene samt ihrem Raum. Du beauftragst ihn je Ebene.','lvl',PRICE.lvl(),false);
+  h+=row('Schatzheber (Werkzeug)','Hebt zum Abschluss den Schatz: rechnet die Endaddition.','lift',PRICE.lift(),ST.lift);
+  const miss=ceoMissing();
+  h+=row('Minen-CEO','Steuert den ganzen Hash deiner eigenen Mine: beauftragt alles selbst und startet den nächsten Hash. Fehler musst du weiter korrigieren.','ceo',PRICE.ceo(),ST.ceo,
+    ST.ceo?`<br><span class="${ST.ceoOn?'ok':'bad'}">${ST.ceoOn?'Aktiv':'Pausiert'}</span> <button class="mini" data-ceo="1">${ST.ceoOn?'CEO pausieren':'CEO aktivieren'}</button>${J.mine!=='own'?'<br>Du bist gerade in der fremden Mine – der CEO arbeitet nur in deiner eigenen.':miss.length?`<br><span class="bad">Ihm fehlen: ${miss.join(', ')}.</span> Diese Schritte bleiben bei dir.`:''}`:'');
+  h+='</div>';setH(el,h);
+  el.querySelectorAll('[data-busy]').forEach(s=>{const v=BUSY[s.dataset.busy]?'arbeitet':'frei';if(s.textContent!==v)s.textContent=v;});
+  el.querySelectorAll('[data-q]').forEach(s=>{const sp=specById(s.dataset.q);if(!sp)return;const v=sp.t==='pad'||sp.t==='reg'?'100':NF1.format(100-eRate(sp)*100);if(s.textContent!==v)s.textContent=v;});
+}
+$('team').addEventListener('click',e=>{const a=e.target.closest('[data-hs]'),u=e.target.closest('[data-up]'),c=e.target.closest('[data-hc]');
+  if(e.target.closest('[data-found]')){if(!ST.owned&&pay(PRICE.found())){ST.owned=true;ST.mine='own';newJob('own');toast('Glück auf! Deine eigene Mine ist gegründet.');}return;}
+  if(e.target.closest('[data-ceo]')){ST.ceoOn=!ST.ceoOn;dirty=true;save();toast(ST.ceoOn?'Der CEO übernimmt wieder die Steuerung.':'CEO pausiert: Laufende Teilschritte werden noch fertig, neue Aufträge vergibt er nicht.');return;}
+  if(a)hireSpec(a.dataset.hs);
+  if(u){const sp=ST.spec.find(p=>p.id===u.dataset.up);if(sp&&sp.lv<MAXLV&&pay(PRICE.up(sp))){sp.lv++;toast(`${sp.name} arbeitet jetzt schneller.`);}}
+  if(c&&ST.owned){const k=c.dataset.hc;if(k==='fore'&&pay(PRICE.fore()))ST.fore++;if(k==='lvl'&&pay(PRICE.lvl()))ST.lvl++;if(k==='lift'&&!ST.lift&&pay(PRICE.lift()))ST.lift=true;if(k==='ceo'&&!ST.ceo&&pay(PRICE.ceo())){ST.ceo=true;ST.ceoOn=true;const m=ceoMissing();toast(m.length?`Dein Minen-CEO übernimmt. Ihm fehlen noch: ${m.join(', ')}.`:'Dein Minen-CEO übernimmt die Steuerung.');}dirty=true;}});
+$('board').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id;if(sel===id&&canOpen(id))openTask(id);else{sel=id;dirty=true;focusOn(id);}});
+function setView(v){ST.view=v;$('isoView').hidden=v!=='iso';$('boardView').hidden=v!=='board';$('zb').hidden=v!=='iso';$('viewSel').value=v;dirty=true;save();if(v==='iso'){resize();if(sel)focusOn(sel);}}
+$('viewSel').addEventListener('change',e=>setView(e.target.value));
+$('zIn').addEventListener('click',()=>{const c=camY+artH()/2;zoomIdx=Math.min(2,zoomIdx+1);resize();camY=clampY(c-artH()/2);});
+$('zOut').addEventListener('click',()=>{const c=camY+artH()/2;zoomIdx=Math.max(0,zoomIdx-1);resize();camY=clampY(c-artH()/2);camX=clampX(camX);});
+$('bNext').addEventListener('click',()=>{const n=nextReady();if(n){sel=n;dirty=true;focusOn(n);}else toast('Gerade ist nichts für dich bereit.');});
+
+// Nachricht & Einstellungen
+function syncSettings(){$('inData').value=ST.data;$('dataHint').textContent=`${te.encode(ST.data).length} von 32 Byte. Deine Mine rechnet „Blockdaten:Nummer“; Änderungen gelten ab dem nächsten eigenen Hash.`;
+  $('diffInfo').textContent=ST.diff?`Schwierigkeit: ${DIFFS[ST.diff].n}. „Spielstand löschen“ startet neu – dann wählst du sie erneut.`:'';$('bSound').textContent=ST.sound?'Ton an':'Ton aus';$('bSound').setAttribute('aria-pressed',String(ST.sound));}
+$('inData').addEventListener('input',e=>{let s=e.target.value;while(te.encode(s).length>32)s=s.slice(0,-1);if(s!==e.target.value)e.target.value=s;ST.data=s;syncSettings();save();});
+$('bSound').addEventListener('click',()=>{ST.sound=!ST.sound;if(ST.sound){ac()?.resume?.();tick();}syncSettings();save();});
+let resetArm=0;$('bReset').addEventListener('click',()=>{if(Date.now()-resetArm<4000){try{localStorage.removeItem('hashmine3');}catch(e){}ST=Object.assign({},DEF,{seed:(Math.random()*1e9)|0,jobs:{},spec:[]});makePal();newJob('foreign');syncSettings();$('resetMsg').textContent='';resetArm=0;showStart();}else{resetArm=Date.now();$('resetMsg').textContent='Noch einmal tippen, um wirklich alles zu löschen.';}});
+
+// Klang
+let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}return AC;}
+function tone(f,t0,dur,vol){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,a.currentTime+t0);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t0+dur);o.connect(g).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+dur+.02);}
+function chime(v=1){if(ST.sound)[523,659,784,1047].forEach((f,i)=>tone(f,i*.07,.18,.05*v));}
+function tick(){if(ST.sound)tone(1200,0,.03,.02);}
+function buzz(){if(ST.sound)tone(140,0,.25,.05);}
+let toastT=0;function toast(m,bad){const el=$('toast');el.textContent=m;el.classList.toggle('bad',!!bad);el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3400);}
+
+// ---------- Mining-Wettbewerb ----------
+const MC={on:false,k:18,block:1,rate:0,meas:0,riv:[{n:'Mine Basalt',f:.7,w:0},{n:'Mine Quarz',f:1.25,w:0}],last:''};
+function mcBlock(){setPuzzle(te.encode(`Block ${MC.block}`),Math.floor(Math.random()*1e6));}
+function mcStep(t,dt){
+  if(!MC.on)return;const t0=performance.now();let c=0,won=false;
+  while(performance.now()-t0<10){for(let j=0;j<512;j++){fhash();c++;if(lz256(E.out)>=MC.k){won=true;break;}inc();}if(won)break;}
+  const ms=performance.now()-t0;if(ms>0){const r=c/ms*1000;MC.rate=MC.rate?MC.rate*.9+r*.1:r;}
+  MC.meas+=dt;if(MC.meas>1500&&!MC.tuned){MC.tuned=true;MC.k=Math.max(10,Math.min(36,Math.round(Math.log2(MC.rate*6))));}
+  if(won){ST.won++;ST.coins+=150;MC.last=`Block ${MC.block}: gewonnen mit Nonce ${NF.format(E.nonce)} – +150 Hashcoins`;chime();MC.block++;mcBlock();dirty=true;save();return;}
+  for(const rv of MC.riv){const p=1-Math.exp(-(MC.rate*rv.f)*(dt/1000)/Math.pow(2,MC.k));if(Math.random()<p){rv.w++;ST.lost++;MC.last=`Block ${MC.block}: ${rv.n} war schneller.`;MC.block++;mcBlock();dirty=true;save();return;}}
+}
+function renderMining(){
+  const on=fullAuto()||DEV&&MC.preview;$('mGo').hidden=!on;
+  if(!on){if(MC.on)MC.on=false;const ck=(ok,t)=>`<li class="${ok?'ok':''}">${ok?'✓':'✗'} ${t}</li>`;
+    setH($('mStat'),`<p class="sub" style="margin-top:10px"><b>So kommst du hinein:</b> Deine eigene Mine muss einen Hash ganz ohne dich rechnen können. Dafür brauchst du:</p><ul class="req">`+
+      ck(ST.owned,'eigene Mine gegründet')+ck(ST.ceo,'Minen-CEO')+ck(ST.lift,'Schatzheber')+Object.keys(SPEC).map(t=>ck(ST.spec.some(p=>p.t===t),`mindestens ein ${SPEC[t].n} (${SPEC[t].c})`)).join('')+`</ul>`);return;}
+  $('mGo').textContent=MC.on?'Wettbewerb anhalten':'Wettbewerb starten';
+  const rows=[{n:'Deine Mine',r:MC.rate,w:ST.won,you:1},...MC.riv.map(r=>({n:r.n,r:MC.rate*r.f,w:r.w}))],fr=r=>r>=1e6?NF1.format(r/1e6)+' MH/s':NF1.format(r/1e3)+' kH/s';
+  setH($('mStat'),`<table class="mtab"><thead><tr><th>Mine</th><th class="n">Hashrate</th><th class="n">Blöcke</th></tr></thead><tbody>`+rows.map(r=>`<tr${r.you?' class="you"':''}><td>${r.n}</td><td class="n">${MC.rate?fr(r.r):'–'}</td><td class="n">${r.w}</td></tr>`).join('')+`</tbody></table>
+  <p class="sub" style="margin-top:12px">Block ${MC.block} · Schwierigkeit k = ${MC.k} Bit, also im Mittel 2<sup>${MC.k}</sup> Versuche pro Block. Gewinn: 150 Hashcoins pro Block. ${esc(MC.last)}</p>`);
+}
+$('mGo').addEventListener('click',()=>{MC.on=!MC.on;if(MC.on)mcBlock();dirty=true;});
+
+// ---------- Hauptschleife ----------
+let lastT=performance.now(),lastMine=0,lastTeam=0;
+function frame(t){
+  const dt=Math.min(100,t-lastT);lastT=t;const now=performance.now();
+  if(J&&!J.done){workTick(now);coordTick();crewTick(now);syncStates();}
+  else if(J&&J.done&&J.mine==='own'&&ST.ceo&&ST.ceoOn&&liftT<0&&now-(J.doneAt||0)>3500)newJob('own');
+  mcStep(t,dt);
+  if(camT){camY+=(clampY(camT.y)-camY)*.18;camX+=(clampX(camT.x)-camX)*.18;if(Math.abs(clampY(camT.y)-camY)<.5&&Math.abs(clampX(camT.x)-camX)<.5)camT=null;}
+  if(ST.view!=='board'){drawIso(t);updGauge();}
+  if(dirty){dirty=false;renderHud();if(ST.view==='board')renderBoard();else renderGauge();renderPanel();renderQuick();renderOvl();renderTeam();renderMining();save();lastTeam=t;}
+  else if(t-lastTeam>700){lastTeam=t;renderTeam();renderMining();}
+  requestAnimationFrame(frame);
+}
+
+function showStart(){$('startDlg').classList.add('on');document.body.classList.add('lock');}
+$('startDlg').addEventListener('click',e=>{const b=e.target.closest('[data-diff]');if(!b)return;ST.diff=b.dataset.diff;ST.coins=DIFFS[ST.diff].g;$('startDlg').classList.remove('on');document.body.classList.remove('lock');syncSettings();dirty=true;save();toast(`${DIFFS[ST.diff].n}: Du startest mit ${NF.format(ST.coins)} Hashcoins. Glück auf!`);});
+makePal();activate();syncSettings();if(!ST.diff)showStart();setView(ST.view||'iso');resize();camY=clampY(SKY_TOP);
+if(DEV){const d=document.createElement('div');d.className='dev';d.innerHTML='<button id="dvC">+1000 Hashcoins</button><button id="dvS">Schritt lösen</button><button id="dvA">Alle anstellen</button><button id="dvM">Mining-Vorschau</button>';document.body.appendChild(d);
+  const solve=()=>{if(!PZ)return;const id=PZ.id,r=getRun(id),k=r.view,s=r.steps[k];if(!s||s.worker||s.done)return;s.st=K[s.k].init(s);for(let q=0;q<K[s.k].n(s);q++)K[s.k].tick(s,q,false);s.err=false;markDone(id,k);if(!r.coord)advance(id);renderModal();};
+  $('dvC').onclick=()=>{ST.coins+=1000;dirty=true;};$('dvS').onclick=solve;
+  $('dvA').onclick=()=>{ST.owned=true;for(const t in SPEC)for(let k=0;k<3;k++)ST.spec.push({id:'s'+(++ST.sid),t,name:wName(),xp:0,lv:3,hue:(Math.random()*360)|0});ST.fore+=2;ST.lvl+=2;ST.lift=true;ST.ceo=true;ST.ceoOn=true;if(!ST.jobs.own)newJob('own');dirty=true;};
+  $('dvM').onclick=()=>{MC.preview=true;dirty=true;};
+  window.HM={get J(){return J},get ST(){return ST},get PZ(){return PZ},get RUN(){return RUN},get BUSY(){return BUSY},TR:()=>TR,openTask,closeModal,commission,assignFore,assignLvl,takeShift,takeSingle,hireSpec,advance,solve,getRun,nextReady,depsDone,K,setMine:m=>{ST.mine=m;activate();},setSpeed:f=>{DEVSPD=f;}};}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
